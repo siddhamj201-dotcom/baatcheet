@@ -235,10 +235,6 @@ function langName(code) {
   return LANGUAGES.find((l) => l.code === code)?.label.split(" ")[0] || code;
 }
 
-function updateModePill() {
-  $("dryRunBtn").textContent = state.dryRun ? "Demo Mode" : "Live Mode";
-}
-
 function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, (c) => ({
     "&": "&amp;",
@@ -869,16 +865,9 @@ async function init() {
   try {
     const health = await fetch("/api/health").then((r) => r.json());
     state.dryRun = health.mode !== "live";
-    updateModePill();
   } catch {
     // Offline fallback
   }
-
-  $("dryRunBtn").addEventListener("click", () => {
-    state.dryRun = !state.dryRun;
-    updateModePill();
-    showToast(state.dryRun ? "Demo Mode ON" : "Live Mode ON");
-  });
 
   ["joinName", "joinOutputLang"].forEach((id) => {
     $(id).addEventListener("change", () => {
