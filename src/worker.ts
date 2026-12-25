@@ -746,7 +746,10 @@ export default {
     }
 
     if ((request.method === "GET" || request.method === "HEAD") && (url.pathname === "/vid1" || url.pathname === "/vid1/")) {
-      return env.ASSETS.fetch(new Request(new URL("/vid1.mp4", url.origin), request));
+      const pageRes = await env.ASSETS.fetch(new Request(new URL("/vid1.html", url.origin), request));
+      const h = new Headers(pageRes.headers);
+      h.set("Cache-Control", "no-store");
+      return new Response(pageRes.body, { status: pageRes.status, headers: h });
     }
 
     const assetRes = await env.ASSETS.fetch(request);

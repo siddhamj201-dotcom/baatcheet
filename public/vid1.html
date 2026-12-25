@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BaatCheet — Demo Video</title>
+    <meta property="og:title" content="BaatCheet — Live 1-on-1 Voice & Video Bridge" />
+    <meta property="og:description" content="Speak naturally in your language. Hear each other in yours." />
+    <meta property="og:image" content="https://baatcheet.siddhamjain.xyz/vid1-poster.jpg" />
+    <meta property="og:video" content="https://baatcheet.siddhamjain.xyz/vid1.mp4" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: #faf7f2;
+        color: #1b1c4b;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .wrap {
+        width: 100%;
+        max-width: 960px;
+        background: #ffffff;
+        border: 1.5px solid #e6e0d4;
+        border-radius: 24px;
+        padding: 24px;
+        box-shadow: 0 24px 60px rgba(27, 28, 75, 0.08);
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 18px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        text-decoration: none;
+        color: #1b1c4b;
+      }
+      .brand img {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+      }
+      .brand span {
+        font-size: 1.25rem;
+        font-weight: 700;
+      }
+      .cta {
+        display: inline-block;
+        padding: 10px 20px;
+        border-radius: 999px;
+        background: #e96c2f;
+        color: #ffffff;
+        text-decoration: none;
+        font-weight: 700;
+        font-size: 0.95rem;
+      }
+      video {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        border-radius: 16px;
+        background: #1b1c4b;
+        display: block;
+      }
+      .foot {
+        margin-top: 14px;
+        font-size: 0.92rem;
+        color: #5c5f7e;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="head">
+        <a class="brand" href="/">
+          <img src="/logo.svg" alt="BaatCheet" />
+          <span>BaatCheet — Demo Video</span>
+        </a>
+        <a class="cta" href="/">Open BaatCheet →</a>
+      </div>
+      <video controls playsinline preload="metadata" poster="/vid1-poster.jpg" src="/vid1.mp4"></video>
+      <p class="foot">Built for #SarvamYearEndHackathon · Live 1-on-1 Voice &amp; Video Bridge</p>
+    </main>
+  </body>
+</html>
