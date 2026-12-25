@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1B1C4B"/>
+      <stop offset="100%" stop-color="#3133A3"/>
+    </linearGradient>
+    <linearGradient id="saffronGrad" x1="10" y1="14" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFB053"/>
+      <stop offset="100%" stop-color="#E96C2F"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded squircle base -->
+  <rect width="64" height="64" rx="16" fill="url(#bgGrad)"/>
+
+  <!-- Left speech bubble (Caller 1 - Saffron) -->
+  <path d="M11 22C11 16.477 15.477 12 21 12H35C40.523 12 45 16.477 45 22V29C45 34.523 40.523 39 35 39H23L14 45V37.2C12.14 35.1 11 32.2 11 29V22Z" fill="url(#saffronGrad)"/>
+
+  <!-- Right speech bubble (Caller 2 - Crisp Cream/White) -->
+  <path d="M23 28C23 23.582 26.582 20 31 20H45C49.418 20 53 23.582 53 28V35C53 39.418 49.418 43 45 43H44V49L36 43H31C26.582 43 23 39.418 23 35V28Z" fill="#FAF7F2" fill-opacity="0.96"/>
+
+  <!-- Voice wave bars inside the overlapping conversation -->
+  <rect x="30" y="28" width="3" height="7" rx="1.5" fill="#1B1C4B"/>
+  <rect x="36.5" y="25" width="3" height="13" rx="1.5" fill="#E96C2F"/>
+  <rect x="43" y="28" width="3" height="7" rx="1.5" fill="#1B1C4B"/>
+</svg>

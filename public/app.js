@@ -1,0 +1,1014 @@
+const LANGUAGES = [
+  { code: "en-IN", label: "English (India)" },
+  { code: "hi-IN", label: "Hindi (हिन्दी)" },
+  { code: "ta-IN", label: "Tamil (தமிழ்)" },
+  { code: "te-IN", label: "Telugu (తెలుగు)" },
+  { code: "bn-IN", label: "Bengali (বাংলা)" },
+  { code: "mr-IN", label: "Marathi (मराठी)" },
+  { code: "gu-IN", label: "Gujarati (ગુજરાતી)" },
+  { code: "kn-IN", label: "Kannada (ಕನ್ನಡ)" },
+  { code: "ml-IN", label: "Malayalam (മലയാളം)" },
+  { code: "pa-IN", label: "Punjabi (ਪੰਜਾਬੀ)" },
+  { code: "od-IN", label: "Odia (ଓଡ଼ିଆ)" },
+  { code: "as-IN", label: "Assamese (অসমীয়া)" },
+  { code: "ur-IN", label: "Urdu (اردو)" },
+  { code: "ks-IN", label: "Kashmiri (कॉशुर)" },
+  { code: "kok-IN", label: "Konkani (कोंकणी)" },
+  { code: "mai-IN", label: "Maithili (मैथिली)" },
+  { code: "mni-IN", label: "Manipuri (মৈতৈলোন্)" },
+  { code: "ne-IN", label: "Nepali (नेपाली)" },
+  { code: "sa-IN", label: "Sanskrit (संस्कृतम्)" },
+  { code: "sd-IN", label: "Sindhi (سنڌي)" },
+  { code: "doi-IN", label: "Dogri (डोगरी)" },
+  { code: "brx-IN", label: "Bodo (बड़ो)" },
+  { code: "sat-IN", label: "Santali (ᱥᱟᱱᱛᱟᱲᱤ)" },
+];
+
+const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
+const AVATAR_PALETTE = [
+  { bg: "#2B2D6E", avatar: "#E96C2F" },
+  { bg: "#1E4D3B", avatar: "#E96C2F" },
+  { bg: "#5B2C6F", avatar: "#FFB053" },
+  { bg: "#1F4E78", avatar: "#E96C2F" },
+  { bg: "#7A341E", avatar: "#FFB053" },
+  { bg: "#2C4A52", avatar: "#6FD39C" },
+];
+
+const PREFS_KEY = "vaanisetu_prefs_v1";
+
+const UI_STRINGS = {
+  "en-IN": {
+    brandTag: "1-on-1 Voice Bridge",
+    heroTitle: "Speak your heart. Hear each other in your own language.",
+    yourName: "Your Name",
+    prefLang: "App & Output Language",
+    passcodeLabel: "Passcode (Optional)",
+    startCall: "+ Start 1-on-1 Call",
+    langLabel: "Language",
+    copyLink: "Copy Link",
+    endCall: "End Call",
+    chatBtn: "Chat",
+  },
+  "hi-IN": {
+    brandTag: "1-पर-1 वॉइस ब्रिज",
+    heroTitle: "दिल से बोलें। अपनी भाषा में सुनें।",
+    yourName: "आपका नाम",
+    prefLang: "ऐप और सुनने की भाषा",
+    passcodeLabel: "पासकोड (वैकल्पिक)",
+    startCall: "+ 1-on-1 कॉल शुरू करें",
+    langLabel: "भाषा",
+    copyLink: "लिंक कॉपी करें",
+    endCall: "कॉल समाप्त करें",
+    chatBtn: "चैट",
+  },
+  "ta-IN": {
+    brandTag: "1-க்கு-1 குரல் பாலம்",
+    heroTitle: "மனதாரப் பேசுங்கள். உங்கள் மொழியில் கேளுங்கள்.",
+    yourName: "உங்கள் பெயர்",
+    prefLang: "ஆப் & கேட்கும் மொழி",
+    passcodeLabel: "கடவுச்சொல் (விருப்பம்)",
+    startCall: "+ 1-on-1 அழைப்பைத் தொடங்கு",
+    langLabel: "மொழி",
+    copyLink: "இணைப்பை நகலெடு",
+    endCall: "அழைப்பை முடி",
+    chatBtn: "அரட்டை",
+  },
+  "te-IN": {
+    brandTag: "1-on-1 వాయిస్ బ్రిడ్జ్",
+    heroTitle: "మనసుతో మాట్లాడండి. మీ భాషలో వినండి.",
+    yourName: "మీ పేరు",
+    prefLang: "యాప్ & వినే భాష",
+    passcodeLabel: "పాస్‌కోడ్ (ఐచ్ఛికం)",
+    startCall: "+ 1-on-1 కాల్ ప్రారంభించండి",
+    langLabel: "భాష",
+    copyLink: "లింక్ కాపీ",
+    endCall: "కాల్ ముగించు",
+    chatBtn: "చాట్",
+  },
+  "bn-IN": {
+    brandTag: "১-টু-১ ভয়েস ব্রিজ",
+    heroTitle: "মন খুলে কথা বলুন। নিজের ভাষায় শুনুন।",
+    yourName: "আপনার নাম",
+    prefLang: "অ্যাপ ও শোনার ভাষা",
+    passcodeLabel: "পাসকোড (ঐচ্ছিক)",
+    startCall: "+ ১-অন-১ কল শুরু করুন",
+    langLabel: "ভাষা",
+    copyLink: "লিংক কপি",
+    endCall: "কল শেষ করুন",
+    chatBtn: "চ্যাট",
+  },
+  "mr-IN": {
+    brandTag: "1-ऑन-1 व्हॉइस ब्रिज",
+    heroTitle: "मनापासून बोला. तुमच्या भाषेत ऐका.",
+    yourName: "तुमचे नाव",
+    prefLang: "अॅप आणि ऐकण्याची भाषा",
+    passcodeLabel: "पासकोड (ऐच्छिक)",
+    startCall: "+ 1-on-1 कॉल सुरू करा",
+    langLabel: "भाषा",
+    copyLink: "लिंक कॉपी करा",
+    endCall: "कॉल संपवा",
+    chatBtn: "चॅट",
+  },
+  "gu-IN": {
+    brandTag: "1-on-1 વૉઇસ બ્રિજ",
+    heroTitle: "દિલથી બોલો. તમારી ભાષામાં સાંભળો.",
+    yourName: "તમારું નામ",
+    prefLang: "એપ અને સાંભળવાની ભાષા",
+    passcodeLabel: "પાસકોડ (વૈકલ્પિક)",
+    startCall: "+ 1-on-1 કૉલ શરૂ કરો",
+    langLabel: "ભાષા",
+    copyLink: "લિંક કૉપિ કરો",
+    endCall: "કૉલ સમાપ્ત કરો",
+    chatBtn: "ચેટ",
+  },
+  "kn-IN": {
+    brandTag: "1-on-1 ಧ್ವನಿ ಸೇತುವೆ",
+    heroTitle: "ಮನಸ್ಸಿನಿಂದ ಮಾತನಾಡಿ. ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ಕೇಳಿ.",
+    yourName: "ನಿಮ್ಮ ಹೆಸರು",
+    prefLang: "ಆ್ಯಪ್ ಮತ್ತು ಕೇಳುವ ಭಾಷೆ",
+    passcodeLabel: "ಪಾಸ್‌ಕೋಡ್ (ಐಚ್ಛಿಕ)",
+    startCall: "+ 1-on-1 ಕರೆ ಪ್ರಾರಂಭಿಸಿ",
+    langLabel: "ಭಾಷೆ",
+    copyLink: "ಲಿಂಕ್ ನಕಲಿಸಿ",
+    endCall: "ಕರೆ ಮುಗಿಸಿ",
+    chatBtn: "ಚಾಟ್",
+  },
+  "ml-IN": {
+    brandTag: "1-on-1 വോയ്‌സ് ബ്രിഡ്ജ്",
+    heroTitle: "മനസ്സറിഞ്ഞ് സംസാരിക്കൂ. നിങ്ങളുടെ ഭാഷയിൽ കേൾക്കൂ.",
+    yourName: "നിങ്ങളുടെ പേര്",
+    prefLang: "ആപ്പ് & കേൾക്കുന്ന ഭാഷ",
+    passcodeLabel: "പാസ്‌കോഡ് (ഐച്ഛികം)",
+    startCall: "+ 1-on-1 കോൾ തുടങ്ങുക",
+    langLabel: "ഭാഷ",
+    copyLink: "ലിങ്ക് പകർത്തുക",
+    endCall: "കോൾ അവസാനിപ്പിക്കുക",
+    chatBtn: "ചാറ്റ്",
+  },
+  "pa-IN": {
+    brandTag: "1-on-1 ਵੌਇਸ ਬ੍ਰਿਜ",
+    heroTitle: "ਦਿਲੋਂ ਬੋਲੋ। ਆਪਣੀ ਭਾਸ਼ਾ ਵਿੱਚ ਸੁਣੋ।",
+    yourName: "ਤੁਹਾਡਾ ਨਾਮ",
+    prefLang: "ਐਪ ਅਤੇ ਸੁਣਨ ਦੀ ਭਾਸ਼ਾ",
+    passcodeLabel: "ਪਾਸਕੋਡ (ਵਿਕਲਪਿਕ)",
+    startCall: "+ 1-on-1 ਕਾਲ ਸ਼ੁਰੂ ਕਰੋ",
+    langLabel: "ਭਾਸ਼ਾ",
+    copyLink: "ਲਿੰਕ ਕਾਪੀ ਕਰੋ",
+    endCall: "ਕਾਲ ਖਤਮ ਕਰੋ",
+    chatBtn: "ਚੈਟ",
+  },
+};
+
+function applyAppLanguage(langCode) {
+  const dict = UI_STRINGS[langCode] || UI_STRINGS["en-IN"];
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.dataset.i18n;
+    if (dict[key]) el.textContent = dict[key];
+  });
+}
+
+const state = {
+  selfId: "",
+  selfName: "",
+  roomCode: "sunday-chai",
+  passcode: "",
+  outputLang: "hi-IN",
+  videoEnabled: false,
+  dryRun: false,
+  ws: null,
+  localStream: null,
+  peers: new Map(),
+  isRecordingPtt: false,
+  echoGuardActive: false,
+  mediaRecorder: null,
+  audioChunks: [],
+  audioQueue: [],
+  isPlayingAudio: false,
+};
+
+const $ = (id) => document.getElementById(id);
+
+function loadPrefs() {
+  try {
+    return JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+
+function savePrefs(patch) {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ ...loadPrefs(), ...patch }));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function colorForPerson(key) {
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
+}
+
+function showToast(msg, ms = 4200) {
+  const el = $("toastBanner");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.add("hidden"), ms);
+}
+
+function populateSelect(el, items, defaultVal) {
+  el.innerHTML = "";
+  for (const lang of items) {
+    const opt = document.createElement("option");
+    opt.value = lang.code;
+    opt.textContent = lang.label;
+    if (lang.code === defaultVal) opt.selected = true;
+    el.appendChild(opt);
+  }
+}
+
+function langName(code) {
+  return LANGUAGES.find((l) => l.code === code)?.label.split(" ")[0] || code;
+}
+
+function updateModePill() {
+  $("dryRunBtn").textContent = state.dryRun ? "Demo Mode" : "Live Mode";
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  }[c]));
+}
+
+async function apiPostJson(url, payload) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...payload, dryRun: state.dryRun }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+
+async function apiPostForm(url, formData) {
+  formData.append("dryRun", String(state.dryRun));
+  const res = await fetch(url, { method: "POST", body: formData });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+
+function base64ToBlobUrl(base64, mime = "audio/wav") {
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  return URL.createObjectURL(new Blob([bytes], { type: mime }));
+}
+
+function enqueueTtsPlayback(base64) {
+  if (!base64) return;
+  state.audioQueue.push(base64);
+  if (!state.isPlayingAudio) playNextAudio();
+}
+
+function playNextAudio() {
+  const next = state.audioQueue.shift();
+  if (!next) {
+    state.isPlayingAudio = false;
+    state.echoGuardActive = false;
+    $("echoGuardBadge").classList.add("hidden");
+    return;
+  }
+
+  state.isPlayingAudio = true;
+  state.echoGuardActive = true;
+  $("echoGuardBadge").classList.remove("hidden");
+  $("echoGuardBadge").textContent = "Echo Guard: Mic Paused";
+
+  const url = base64ToBlobUrl(next);
+  const audio = new Audio(url);
+  const done = () => {
+    URL.revokeObjectURL(url);
+    playNextAudio();
+  };
+  audio.onended = done;
+  audio.onerror = done;
+  audio.play().catch(done);
+}
+
+/* ==================== 1-ON-1 ROOM & WEBRTC ==================== */
+
+function renderVideoGrid() {
+  const grid = $("videoGrid");
+  grid.innerHTML = "";
+
+  grid.appendChild(
+    buildVideoTile({
+      id: "self",
+      name: `${state.selfName} (You)`,
+      outputLang: state.outputLang,
+      stream: state.localStream,
+      muted: true,
+      videoEnabled: state.videoEnabled && Boolean(state.localStream?.getVideoTracks().length),
+      micEnabled: state.isRecordingPtt,
+    })
+  );
+
+  for (const [peerId, entry] of state.peers.entries()) {
+    grid.appendChild(
+      buildVideoTile({
+        id: peerId,
+        name: entry.meta.name,
+        outputLang: entry.meta.outputLang,
+        stream: entry.stream,
+        muted: true,
+        videoEnabled: entry.meta.videoEnabled && Boolean(entry.stream?.getVideoTracks().length),
+        micEnabled: Boolean(entry.meta.micEnabled),
+      })
+    );
+  }
+
+  const count = 1 + state.peers.size;
+  $("peerCountBadge").textContent = `${count} in call`;
+  const isFull = count >= 2;
+  $("activeMeetingUrl").classList.toggle("hidden", isFull);
+  $("copyMeetingLinkBtn").classList.toggle("hidden", isFull);
+}
+
+function buildVideoTile({ id, name, outputLang, stream, muted, videoEnabled, micEnabled }) {
+  const tile = document.createElement("div");
+  tile.className = `video-tile${micEnabled ? " speaking" : ""}`;
+  tile.id = `tile-${id}`;
+  const palette = colorForPerson(name + id);
+
+  if (stream && videoEnabled) {
+    const video = document.createElement("video");
+    video.autoplay = true;
+    video.playsInline = true;
+    video.muted = muted;
+    video.srcObject = stream;
+    tile.appendChild(video);
+  } else {
+    tile.style.background = `linear-gradient(145deg, ${palette.bg}, #131438)`;
+    const avatar = document.createElement("div");
+    avatar.className = "avatar-fallback";
+    avatar.style.background = palette.avatar;
+    avatar.textContent = (name[0] || "F").toUpperCase();
+    tile.appendChild(avatar);
+  }
+
+  const micPill = document.createElement("span");
+  micPill.className = `mic-pill ${micEnabled ? "mic-on" : "mic-off"}`;
+  micPill.textContent = micEnabled ? "🎙️ Mic On" : "🔇 Mic Off";
+  tile.appendChild(micPill);
+
+  const overlay = document.createElement("div");
+  overlay.className = "tile-overlay";
+  overlay.innerHTML = `<strong>${escapeHtml(name)}</strong><span>${langName(outputLang)}</span>`;
+  tile.appendChild(overlay);
+  return tile;
+}
+
+function createPeerConnection(peerId, initiator) {
+  const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+
+  if (state.localStream) {
+    for (const track of state.localStream.getTracks()) {
+      pc.addTrack(track, state.localStream);
+    }
+  }
+
+  pc.onicecandidate = (e) => {
+    if (e.candidate && state.ws?.readyState === WebSocket.OPEN) {
+      state.ws.send(JSON.stringify({ type: "signal", targetId: peerId, signal: { candidate: e.candidate } }));
+    }
+  };
+
+  pc.ontrack = (e) => {
+    const entry = state.peers.get(peerId);
+    if (entry) {
+      entry.stream = e.streams[0];
+      renderVideoGrid();
+    }
+  };
+
+  if (initiator) {
+    pc.createOffer()
+      .then((offer) => pc.setLocalDescription(offer))
+      .then(() => {
+        state.ws?.send(JSON.stringify({ type: "signal", targetId: peerId, signal: { sdp: pc.localDescription } }));
+      })
+      .catch(() => {});
+  }
+
+  return pc;
+}
+
+async function handleSignal(fromId, signal) {
+  const entry = state.peers.get(fromId);
+  if (!entry) return;
+  const pc = entry.pc;
+
+  if (signal.sdp) {
+    await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+    if (signal.sdp.type === "offer") {
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      state.ws?.send(JSON.stringify({ type: "signal", targetId: fromId, signal: { sdp: pc.localDescription } }));
+    }
+  } else if (signal.candidate) {
+    await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+  }
+}
+
+function generateMeetCode() {
+  const chars = "abcdefghijkmnpqrstuvwxyz23456789";
+  const part = (n) =>
+    Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+  return `${part(3)}-${part(3)}-${part(3)}`;
+}
+
+function requestStartConfirmation() {
+  const name = $("joinName").value.trim();
+  if (!name) {
+    showToast("Please enter your name first.");
+    $("joinName").focus();
+    return;
+  }
+  const outLang = $("joinOutputLang").value;
+  const hasPass = Boolean($("joinPasscode").value.trim());
+
+  $("confirmSummary").innerHTML = `
+    <div><strong>Name:</strong> ${escapeHtml(name)}</div>
+    <div><strong>Passcode:</strong> ${hasPass ? "Protected" : "Open"}</div>
+    <div><strong>Language:</strong> ${langName(outLang)}</div>
+    <div><strong>Mic:</strong> On · <strong>Camera:</strong> Off</div>
+  `;
+  $("confirmJoinModal").classList.remove("hidden");
+}
+
+function startCallSession(customRoom = "") {
+  const name = $("joinName").value.trim();
+  if (!name) {
+    showToast("Please enter your name first.");
+    $("joinName").focus();
+    return;
+  }
+  state.selfName = name;
+  state.roomCode = (customRoom || generateMeetCode()).replace(/[^a-zA-Z0-9_-]/g, "-");
+  state.passcode = $("joinPasscode").value.trim();
+  state.outputLang = $("joinOutputLang").value;
+  state.videoEnabled = false;
+  state.localStream = null;
+  savePrefs({ name: state.selfName, outputLang: state.outputLang });
+  applyAppLanguage(state.outputLang);
+
+  history.pushState({}, "", `/${encodeURIComponent(state.roomCode)}${document.body.classList.contains("elder-mode") ? "?mode=elder" : ""}`);
+
+  $("liveOutputLang").value = state.outputLang;
+  $("activeRoomLabel").textContent = "1-on-1 Call";
+  $("activeMeetingUrl").textContent = `${location.origin}/${encodeURIComponent(state.roomCode)}`;
+  $("toggleCamBtn").textContent = "Camera: Off";
+
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const peerId = crypto.randomUUID().slice(0, 8);
+  const wsUrl = `${proto}//${location.host}/ws/${encodeURIComponent(state.roomCode)}?id=${peerId}&name=${encodeURIComponent(state.selfName)}&inputLang=auto&outputLang=${state.outputLang}&video=false&passcode=${encodeURIComponent(state.passcode)}`;
+
+  const ws = new WebSocket(wsUrl);
+  state.ws = ws;
+
+  ws.onmessage = async (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.type === "room-state") {
+      state.selfId = msg.selfId;
+      for (const peer of msg.peers) {
+        const pc = createPeerConnection(peer.id, true);
+        state.peers.set(peer.id, { meta: peer, pc, stream: null });
+      }
+      renderVideoGrid();
+    } else if (msg.type === "peer-joined") {
+      const pc = createPeerConnection(msg.peer.id, false);
+      state.peers.set(msg.peer.id, { meta: msg.peer, pc, stream: null });
+      renderVideoGrid();
+      showToast(`${msg.peer.name} joined the call`);
+    } else if (msg.type === "peer-updated") {
+      const entry = state.peers.get(msg.peer.id);
+      if (entry) {
+        entry.meta = msg.peer;
+        renderVideoGrid();
+      }
+    } else if (msg.type === "peer-left") {
+      const entry = state.peers.get(msg.peerId);
+      if (entry) {
+        entry.pc.close();
+        state.peers.delete(msg.peerId);
+        renderVideoGrid();
+      }
+    } else if (msg.type === "signal") {
+      await handleSignal(msg.fromId, msg.signal);
+    } else if (msg.type === "translated-utterance") {
+      displayIncomingUtterance(msg);
+    }
+  };
+
+  ws.onclose = (ev) => {
+    if (ev.code === 1006 || ev.code === 1008) {
+      showToast("Could not join room (check room passcode or 1-on-1 capacity).");
+    }
+  };
+  ws.onerror = () => showToast("Room connection failed — check passcode or network.");
+
+  document.body.classList.add("in-meeting");
+  $("callLobby").classList.add("hidden");
+  $("joinInviteScreen").classList.add("hidden");
+  $("callRoom").classList.remove("hidden");
+  renderVideoGrid();
+
+  // Start with Mic: On by default (with noise filtering & silence-skipping)
+  if (!state.isRecordingPtt) {
+    togglePttRecording();
+  }
+}
+
+function displayIncomingUtterance(msg) {
+  $("subSpeaker").textContent = msg.fromName;
+  $("subNative").textContent = msg.translatedText || msg.originalText;
+  appendChatBubble(msg.fromName, msg.translatedText || msg.originalText);
+  if (msg.audioBase64) enqueueTtsPlayback(msg.audioBase64);
+}
+
+function appendChatBubble(sender, text) {
+  const bubble = document.createElement("div");
+  bubble.className = "chat-bubble";
+  bubble.innerHTML = `<strong>${escapeHtml(sender)}:</strong> ${escapeHtml(text)}`;
+  $("chatLog").appendChild(bubble);
+  $("chatLog").scrollTop = $("chatLog").scrollHeight;
+}
+
+function getTargetLangs() {
+  const langs = new Set();
+  for (const entry of state.peers.values()) {
+    langs.add(entry.meta.outputLang);
+  }
+  if (langs.size === 0) langs.add(state.outputLang);
+  return [...langs];
+}
+
+async function processRecordedUtterance(audioBlob) {
+  const targetLangs = getTargetLangs();
+  const form = new FormData();
+  form.append("file", audioBlob, "utterance.webm");
+  form.append("sourceLang", "auto");
+  form.append("targetLangs", targetLangs.join(","));
+  form.append("tone", "elder");
+  form.append("idiomNote", "false");
+
+  try {
+    const data = await apiPostForm("/api/translate-speech", form);
+    if (!data.originalText) {
+      showToast("Didn't catch speech — try speaking a bit closer to the mic.");
+      return;
+    }
+
+    const selfPreview = data.outputs[state.outputLang] || Object.values(data.outputs)[0];
+    $("subSpeaker").textContent = `${state.selfName} (You)`;
+    $("subNative").textContent = selfPreview?.translatedText || data.originalText;
+
+    // Never play your own speech back to yourself; only send to the other caller
+    for (const [peerId, entry] of state.peers.entries()) {
+      const out = data.outputs[entry.meta.outputLang] || {
+        translatedText: data.originalText,
+        audioBase64: "",
+      };
+      state.ws?.send(
+        JSON.stringify({
+          type: "translated-utterance",
+          targetId: peerId,
+          sourceLang: data.detectedLang || "auto",
+          targetLang: entry.meta.outputLang,
+          originalText: data.originalText,
+          translatedText: out.translatedText,
+          audioBase64: out.audioBase64,
+        })
+      );
+    }
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+let vadTimer = null;
+let vadCtx = null;
+
+async function releaseMicHardware() {
+  clearInterval(vadTimer);
+  vadTimer = null;
+  if (vadCtx) {
+    await vadCtx.close().catch(() => {});
+    vadCtx = null;
+  }
+  for (const entry of state.peers.values()) {
+    const sender = entry.pc.getSenders().find((s) => s.track?.kind === "audio");
+    if (sender) await sender.replaceTrack(null).catch(() => {});
+  }
+  state.localStream?.getAudioTracks().forEach((t) => {
+    t.stop();
+    state.localStream.removeTrack(t);
+  });
+}
+
+function recordSingleUtterance(filteredStream) {
+  if (state.mediaRecorder?.state === "recording") return;
+  state.audioChunks = [];
+  const mr = new MediaRecorder(filteredStream);
+  state.mediaRecorder = mr;
+
+  mr.ondataavailable = (e) => {
+    if (e.data.size > 0) state.audioChunks.push(e.data);
+  };
+  mr.onstop = () => {
+    const blob = new Blob(state.audioChunks, { type: "audio/webm" });
+    if (blob.size > 800) processRecordedUtterance(blob);
+  };
+  mr.start();
+}
+
+async function togglePttRecording() {
+  if (state.echoGuardActive) {
+    showToast("Echo Guard active — waiting for voice playback to finish.");
+    return;
+  }
+
+  if (state.isRecordingPtt) {
+    state.isRecordingPtt = false;
+    $("pttBtn").classList.remove("recording");
+    $("pttLabel").textContent = "Mic: Off";
+    state.ws?.send(JSON.stringify({ type: "lang-update", micEnabled: false }));
+    renderVideoGrid();
+    if (state.mediaRecorder?.state === "recording") {
+      state.mediaRecorder.stop();
+    }
+    await releaseMicHardware();
+    return;
+  }
+
+  try {
+    const micStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        channelCount: 1,
+      },
+    });
+    const audioTrack = micStream.getAudioTracks()[0];
+    if (!audioTrack) return;
+    if (!state.localStream) state.localStream = new MediaStream();
+    state.localStream.addTrack(audioTrack);
+  } catch {
+    showToast("Microphone permission denied.");
+    return;
+  }
+
+  const rawAudioStream = new MediaStream(state.localStream.getAudioTracks());
+  state.isRecordingPtt = true;
+  $("pttBtn").classList.add("recording");
+  $("pttLabel").textContent = "Mic: On";
+  state.ws?.send(JSON.stringify({ type: "lang-update", micEnabled: true }));
+  renderVideoGrid();
+
+  // Noise-filtered audio graph + speech-only recording (0 audio sent during silence)
+  try {
+    vadCtx = new AudioContext();
+    if (vadCtx.state === "suspended") await vadCtx.resume();
+    const src = vadCtx.createMediaStreamSource(rawAudioStream);
+
+    // Band-pass voice cleanup: remove <85Hz fan/AC hum & >4kHz hiss
+    const highpass = vadCtx.createBiquadFilter();
+    highpass.type = "highpass";
+    highpass.frequency.value = 85;
+
+    const lowpass = vadCtx.createBiquadFilter();
+    lowpass.type = "lowpass";
+    lowpass.frequency.value = 4000;
+
+    const dest = vadCtx.createMediaStreamDestination();
+    const analyser = vadCtx.createAnalyser();
+    analyser.fftSize = 1024;
+
+    src.connect(highpass);
+    highpass.connect(lowpass);
+    lowpass.connect(analyser);
+    lowpass.connect(dest);
+
+    const buf = new Uint8Array(analyser.fftSize);
+    let voiceFrames = 0;
+    let silenceMs = 0;
+    let activeMs = 0;
+
+    vadTimer = setInterval(() => {
+      if (!state.isRecordingPtt || state.echoGuardActive) {
+        if (state.mediaRecorder?.state === "recording") state.mediaRecorder.stop();
+        voiceFrames = 0;
+        silenceMs = 0;
+        return;
+      }
+
+      analyser.getByteTimeDomainData(buf);
+      let sumSq = 0;
+      for (let i = 0; i < buf.length; i++) {
+        const v = (buf[i] - 128) / 128;
+        sumSq += v * v;
+      }
+      const rms = Math.sqrt(sumSq / buf.length);
+
+      if (rms > 0.025) {
+        voiceFrames++;
+        silenceMs = 0;
+        // Start recording only after ~250ms of real speech (ignores clicks/pops)
+        if (voiceFrames >= 2 && state.mediaRecorder?.state !== "recording") {
+          activeMs = 0;
+          recordSingleUtterance(dest.stream);
+        }
+      } else if (state.mediaRecorder?.state === "recording") {
+        silenceMs += 150;
+        activeMs += 150;
+        if (silenceMs >= 1200 || activeMs >= 20000) {
+          voiceFrames = 0;
+          silenceMs = 0;
+          activeMs = 0;
+          state.mediaRecorder.stop();
+        }
+      } else {
+        voiceFrames = 0;
+      }
+    }, 150);
+  } catch {
+    // Fallback if AudioContext unavailable
+    recordSingleUtterance(rawAudioStream);
+  }
+}
+
+async function sendTextMessageToRoom(text) {
+  const targetLangs = getTargetLangs();
+  for (const targetLang of targetLangs) {
+    try {
+      const res = await apiPostJson("/api/translate", {
+        text,
+        sourceLang: "auto",
+        targetLang,
+        tone: "elder",
+        idiomNote: false,
+        speak: true,
+      });
+
+      for (const [peerId, entry] of state.peers.entries()) {
+        if (entry.meta.outputLang !== targetLang) continue;
+        state.ws?.send(
+          JSON.stringify({
+            type: "translated-utterance",
+            targetId: peerId,
+            sourceLang: "auto",
+            targetLang,
+            originalText: text,
+            translatedText: res.translatedText,
+            audioBase64: res.audioBase64,
+          })
+        );
+      }
+
+      if (state.peers.size === 0) {
+        $("subSpeaker").textContent = `${state.selfName} (You)`;
+        $("subNative").textContent = res.translatedText || text;
+        appendChatBubble(`${state.selfName} (You)`, res.translatedText || text);
+      } else {
+        appendChatBubble(`${state.selfName} (You)`, res.translatedText || text);
+      }
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+}
+
+function endCall() {
+  state.isRecordingPtt = false;
+  if (state.mediaRecorder?.state === "recording") state.mediaRecorder.stop();
+  releaseMicHardware();
+  for (const entry of state.peers.values()) entry.pc.close();
+  state.peers.clear();
+  state.ws?.close();
+  state.localStream?.getTracks().forEach((t) => t.stop());
+  state.localStream = null;
+  state.videoEnabled = false;
+  document.body.classList.remove("in-meeting");
+  history.pushState({}, "", "/");
+  $("callRoom").classList.add("hidden");
+  $("callLobby").classList.remove("hidden");
+  showToast("Call ended.");
+}
+
+/* ==================== BOOTSTRAP ==================== */
+
+async function init() {
+  const prefs = loadPrefs();
+  const defOut = prefs.outputLang || "hi-IN";
+  if (prefs.name) {
+    $("joinName").value = prefs.name;
+    $("inviteName").value = prefs.name;
+  }
+
+  populateSelect($("joinOutputLang"), LANGUAGES, defOut);
+  populateSelect($("inviteOutputLang"), LANGUAGES, defOut);
+  populateSelect($("liveOutputLang"), LANGUAGES, defOut);
+  applyAppLanguage(defOut);
+
+  const params = new URLSearchParams(location.search);
+  const pathCode = location.pathname.replace(/^\/+|\/+$/g, "");
+  const invitedRoom = params.get("room") || (pathCode && !pathCode.includes(".") ? pathCode : "");
+  if (params.get("mode") === "elder") document.body.classList.add("elder-mode");
+  if (invitedRoom) {
+    state.roomCode = invitedRoom;
+    $("callLobby").classList.add("hidden");
+    $("joinInviteScreen").classList.remove("hidden");
+    fetch(`/api/room-info/${encodeURIComponent(invitedRoom)}`)
+      .then((r) => r.json())
+      .then((info) => {
+        const joinBtn = $("inviteJoinForm").querySelector('button[type="submit"]');
+        if (info.full) {
+          $("inviteRoomHeading").textContent = "Call is Full";
+          $("inviteRoomSub").textContent = "Two people are already in this 1-on-1 call. Wait until someone leaves.";
+          $("invitePasscodeWrap").classList.add("hidden");
+          if (joinBtn) joinBtn.disabled = true;
+        } else if (info.active && info.hostName) {
+          $("inviteRoomHeading").textContent = `${info.hostName} invited you`;
+          $("inviteRoomSub").textContent = info.hasPasscode
+            ? "This call is passcode protected. Enter your name and passcode to join."
+            : "Enter your name and preferred language to join the call.";
+          $("invitePasscodeWrap").classList.toggle("hidden", !info.hasPasscode);
+          $("invitePasscode").required = Boolean(info.hasPasscode);
+          if (joinBtn) joinBtn.disabled = false;
+        } else {
+          $("inviteRoomHeading").textContent = "Join 1-on-1 Call";
+          $("invitePasscodeWrap").classList.remove("hidden");
+          if (joinBtn) joinBtn.disabled = false;
+        }
+      })
+      .catch(() => {
+        $("invitePasscodeWrap").classList.remove("hidden");
+      });
+  }
+
+  try {
+    const health = await fetch("/api/health").then((r) => r.json());
+    state.dryRun = health.mode !== "live";
+    updateModePill();
+  } catch {
+    // Offline fallback
+  }
+
+  $("dryRunBtn").addEventListener("click", () => {
+    state.dryRun = !state.dryRun;
+    updateModePill();
+    showToast(state.dryRun ? "Demo Mode ON" : "Live Mode ON");
+  });
+
+  ["joinName", "joinOutputLang"].forEach((id) => {
+    $(id).addEventListener("change", () => {
+      const lang = $("joinOutputLang").value;
+      savePrefs({ name: $("joinName").value.trim(), outputLang: lang });
+      applyAppLanguage(lang);
+    });
+  });
+
+  $("startCallCardBtn").addEventListener("click", requestStartConfirmation);
+  $("enterCodeForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("joinName").value.trim();
+    if (!name) {
+      showToast("Please enter your name first.");
+      $("joinName").focus();
+      return;
+    }
+    const raw = $("enterCodeInput").value.trim();
+    if (!raw) {
+      showToast("Enter a call code or link.");
+      $("enterCodeInput").focus();
+      return;
+    }
+    let code = raw;
+    try {
+      if (raw.includes("://")) {
+        const u = new URL(raw);
+        code = u.searchParams.get("room") || u.pathname.replace(/^\/+|\/+$/g, "");
+      }
+    } catch {
+      // Use raw as code
+    }
+    code = code.replace(/[^a-zA-Z0-9_-]/g, "");
+    if (!code) {
+      showToast("Invalid call code.");
+      return;
+    }
+    startCallSession(code);
+  });
+  $("confirmStartBtn").addEventListener("click", () => {
+    $("confirmJoinModal").classList.add("hidden");
+    startCallSession();
+  });
+  const closeConfirm = () => $("confirmJoinModal").classList.add("hidden");
+  $("closeConfirmModal").addEventListener("click", closeConfirm);
+  $("cancelConfirmBtn").addEventListener("click", closeConfirm);
+
+  $("inviteJoinForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const invName = $("inviteName").value.trim();
+    if (!invName) {
+      showToast("Please enter your name first.");
+      $("inviteName").focus();
+      return;
+    }
+    $("joinName").value = invName;
+    $("joinOutputLang").value = $("inviteOutputLang").value;
+    $("joinPasscode").value = $("invitePasscode").value;
+    startCallSession(state.roomCode);
+  });
+  $("inviteBackHomeBtn").addEventListener("click", () => {
+    history.pushState({}, "", "/");
+    $("joinInviteScreen").classList.add("hidden");
+    $("callLobby").classList.remove("hidden");
+  });
+
+  $("pttBtn").addEventListener("click", togglePttRecording);
+  $("endCallBtn").addEventListener("click", endCall);
+
+  $("liveOutputLang").addEventListener("change", (e) => {
+    state.outputLang = e.target.value;
+    $("joinOutputLang").value = state.outputLang;
+    savePrefs({ outputLang: state.outputLang });
+    applyAppLanguage(state.outputLang);
+    state.ws?.send(JSON.stringify({ type: "lang-update", outputLang: state.outputLang }));
+    renderVideoGrid();
+  });
+
+  $("toggleCamBtn").addEventListener("click", async () => {
+    state.videoEnabled = !state.videoEnabled;
+    if (state.videoEnabled) {
+      try {
+        const camStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 640 } },
+        });
+        const vidTrack = camStream.getVideoTracks()[0];
+        if (vidTrack) {
+          if (!state.localStream) state.localStream = new MediaStream();
+          state.localStream.addTrack(vidTrack);
+          for (const entry of state.peers.values()) {
+            const sender = entry.pc.getSenders().find((s) => s.track?.kind === "video");
+            if (sender) await sender.replaceTrack(vidTrack);
+            else entry.pc.addTrack(vidTrack, state.localStream);
+          }
+        }
+      } catch {
+        state.videoEnabled = false;
+        showToast("Camera unavailable.");
+      }
+    } else {
+      for (const entry of state.peers.values()) {
+        const sender = entry.pc.getSenders().find((s) => s.track?.kind === "video");
+        if (sender) await sender.replaceTrack(null).catch(() => {});
+      }
+      state.localStream?.getVideoTracks().forEach((t) => {
+        t.stop();
+        state.localStream.removeTrack(t);
+      });
+    }
+    $("toggleCamBtn").textContent = `Camera: ${state.videoEnabled ? "On" : "Off"}`;
+    state.ws?.send(JSON.stringify({ type: "lang-update", videoEnabled: state.videoEnabled }));
+    renderVideoGrid();
+  });
+
+  $("toggleChatBtn").addEventListener("click", () => $("textChatDrawer").classList.toggle("hidden"));
+  $("closeChatDrawer").addEventListener("click", () => $("textChatDrawer").classList.add("hidden"));
+
+  $("inCallTextForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = $("inCallTextInput").value.trim();
+    if (!val) return;
+    $("inCallTextInput").value = "";
+    sendTextMessageToRoom(val);
+  });
+
+  $("copyMeetingLinkBtn").addEventListener("click", () => {
+    const link = `${location.origin}/${encodeURIComponent(state.roomCode || generateMeetCode())}`;
+    navigator.clipboard.writeText(link).then(() => showToast("Call link copied!"));
+  });
+}
+
+init();

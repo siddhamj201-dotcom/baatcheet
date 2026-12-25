@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BaatCheet — Live 1-on-1 Translated Call</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#1B1C4B" />
+  <meta name="description" content="Talk across languages in real time. 1-on-1 video &amp; voice calls with live Indian language translation and native-script subtitles powered by Sarvam AI." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="/logo.svg" alt="BaatCheet logo" class="brand-logo" width="40" height="40" />
+        <div>
+          <span class="brand-name">BaatCheet</span>
+          <span class="brand-tag" data-i18n="brandTag">1-on-1 Voice Bridge</span>
+        </div>
+      </div>
+
+      <div class="credit-bar" id="creditBar" style="margin-left:auto">
+        <button type="button" id="dryRunBtn" class="credit-pill dry-pill" title="Toggle between Live AI and Demo Mode">
+          Live Mode
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="toastBanner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+
+  <main class="main-shell">
+    <section id="tab-call" class="tab-panel active">
+      <!-- HOME / LOBBY -->
+      <div id="callLobby" class="lobby-wrap">
+        <div class="lobby-hero">
+          <h1 data-i18n="heroTitle">Speak your heart.<br />Hear each other in your own language.</h1>
+        </div>
+
+        <div class="card profile-strip">
+          <div class="form-grid profile-grid">
+            <label class="field">
+              <span data-i18n="yourName">Your Name</span>
+              <input id="joinName" type="text" placeholder="e.g., Aarav" required maxlength="36" />
+            </label>
+            <label class="field">
+              <span data-i18n="prefLang">App &amp; Output Language</span>
+              <select id="joinOutputLang"></select>
+            </label>
+            <label class="field">
+              <span data-i18n="passcodeLabel">Passcode (Optional)</span>
+              <input id="joinPasscode" type="password" placeholder="Leave blank for open" maxlength="24" />
+            </label>
+          </div>
+          <div class="lobby-actions">
+            <button type="button" id="startCallCardBtn" class="btn btn-primary btn-lg" data-i18n="startCall">+ Start 1-on-1 Call</button>
+            <form id="enterCodeForm" class="enter-code-form">
+              <input id="enterCodeInput" type="text" placeholder="Enter call code or link" maxlength="80" />
+              <button type="submit" class="btn btn-outline">Join</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- DEDICATED INVITE JOIN SCREEN (Shown when opening a /xxx-xxx-xxx link) -->
+      <div id="joinInviteScreen" class="lobby-wrap hidden">
+        <div class="lobby-hero">
+          <h1 id="inviteRoomHeading">Join 1-on-1 Call</h1>
+          <p class="lede" id="inviteRoomSub">Enter your name and preferred language to join.</p>
+        </div>
+        <form id="inviteJoinForm" class="card lobby-card">
+          <div class="form-grid lobby-grid">
+            <label class="field">
+              <span>Your Name</span>
+              <input id="inviteName" type="text" placeholder="e.g., Dadi" required maxlength="36" />
+            </label>
+            <label class="field">
+              <span data-i18n="prefLang">App &amp; Output Language</span>
+              <select id="inviteOutputLang"></select>
+            </label>
+            <label class="field hidden" id="invitePasscodeWrap">
+              <span>Room Passcode</span>
+              <input id="invitePasscode" type="password" placeholder="Enter passcode" maxlength="24" />
+            </label>
+          </div>
+          <div class="lobby-actions">
+            <button type="submit" class="btn btn-primary btn-lg">Join Now</button>
+            <button type="button" id="inviteBackHomeBtn" class="btn btn-outline">Go to Home</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- ACTIVE 1-ON-1 CALL ROOM -->
+      <div id="callRoom" class="call-room hidden">
+        <div class="call-header card">
+          <div class="call-room-meta">
+            <span class="live-dot" aria-hidden="true"></span>
+            <strong id="activeRoomLabel">1-on-1 Call</strong>
+            <span class="badge-soft" id="peerCountBadge">1 in call</span>
+          </div>
+
+          <div class="call-lang-controls">
+            <label class="mini-field">
+              <span data-i18n="langLabel">Language</span>
+              <select id="liveOutputLang"></select>
+            </label>
+          </div>
+
+          <div class="call-header-actions">
+            <span id="activeMeetingUrl" class="link-preview hide-elder" title="Shareable call link"></span>
+            <button type="button" id="copyMeetingLinkBtn" class="btn btn-outline hide-elder" data-i18n="copyLink">
+              Copy Link
+            </button>
+            <button type="button" id="endCallBtn" class="btn btn-danger" data-i18n="endCall">
+              End Call
+            </button>
+          </div>
+        </div>
+
+        <div class="call-stage">
+          <div id="videoGrid" class="video-grid"></div>
+
+          <aside id="textChatDrawer" class="chat-drawer card hidden hide-elder">
+            <div class="drawer-head">
+              <strong>Text-to-Voice Chat</strong>
+              <button type="button" id="closeChatDrawer" class="btn-icon" aria-label="Close chat">✕</button>
+            </div>
+            <div id="chatLog" class="chat-log"></div>
+            <form id="inCallTextForm" class="chat-compose">
+              <input id="inCallTextInput" type="text" placeholder="Type to translate &amp; speak..." />
+              <button type="submit" class="btn btn-primary">Send</button>
+            </form>
+          </aside>
+        </div>
+
+        <!-- LIVE SUBTITLE BAR (Single preferred output language) -->
+        <div class="subtitle-card card" aria-live="polite">
+          <p class="subtitle-meta-line" id="subSpeaker">Waiting for someone to speak...</p>
+          <p class="subtitle-native" id="subNative">Turn Mic: On below to speak.</p>
+          <span class="echo-badge hidden" id="echoGuardBadge">Echo Guard: Mic Paused</span>
+        </div>
+
+        <!-- BOTTOM CONTROL DOCK -->
+        <div class="control-dock card">
+          <button type="button" id="pttBtn" class="btn btn-ptt recording">
+            <span class="ptt-icon" aria-hidden="true">🎙️</span>
+            <span id="pttLabel">Mic: On</span>
+          </button>
+
+          <button type="button" id="toggleCamBtn" class="btn btn-outline">
+            Camera: Off
+          </button>
+
+          <button type="button" id="toggleChatBtn" class="btn btn-outline hide-elder" data-i18n="chatBtn">
+            Chat
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- PRE-JOIN CONFIRMATION MODAL -->
+  <div id="confirmJoinModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmJoinTitle">
+    <div class="modal-card card">
+      <div class="drawer-head">
+        <h2 id="confirmJoinTitle">Start 1-on-1 Call?</h2>
+        <button type="button" id="closeConfirmModal" class="btn-icon" aria-label="Close">✕</button>
+      </div>
+      <div class="confirm-summary" id="confirmSummary"></div>
+      <div class="studio-actions">
+        <button type="button" id="confirmStartBtn" class="btn btn-primary btn-lg">Start Now</button>
+        <button type="button" id="cancelConfirmBtn" class="btn btn-outline">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

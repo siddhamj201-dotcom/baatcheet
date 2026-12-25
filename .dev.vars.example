@@ -1,0 +1,4 @@
+# Copy to .dev.vars for local wrangler dev (never commit .dev.vars)
+SARVAM_API_KEY=your_sarvam_api_key_here
+DRY_RUN=false
+MAX_SESSION_CREDITS=25

@@ -1,0 +1,759 @@
+export { CallRoom } from "./room-do";
+
+export interface Env {
+  ASSETS: Fetcher;
+  CALL_ROOM: DurableObjectNamespace;
+  SARVAM_API_KEY?: string;
+  DRY_RUN?: string;
+  MAX_SESSION_CREDITS?: string;
+}
+
+type RelationshipTone = "elder" | "parent" | "friend";
+
+const SARVAM_BASE = "https://api.sarvam.ai";
+// Server-side hard credit cap (never exposed publicly)
+const HARD_CREDIT_LIMIT = 45;
+
+async function getLedgerUsedCredits(env: Env): Promise<number> {
+  const id = env.CALL_ROOM.idFromName("__global_credit_ledger__");
+  const stub = env.CALL_ROOM.get(id);
+  const res = await stub.fetch("https://ledger/_ledger/status");
+  const data = (await res.json()) as { usedCredits?: number };
+  return Number(data.usedCredits || 0);
+}
+
+async function assertUnderHardLimit(env: Env): Promise<void> {
+  const used = await getLedgerUsedCredits(env);
+  if (used >= HARD_CREDIT_LIMIT) {
+    throw new HttpError(
+      "Service temporarily at capacity. Please try again later.",
+      402,
+      "LIMIT_REACHED"
+    );
+  }
+}
+
+async function recordHardCredits(env: Env, add: number): Promise<number> {
+  if (add <= 0) return getLedgerUsedCredits(env);
+  const id = env.CALL_ROOM.idFromName("__global_credit_ledger__");
+  const stub = env.CALL_ROOM.get(id);
+  const res = await stub.fetch("https://ledger/_ledger/spend", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ add, limit: HARD_CREDIT_LIMIT }),
+  });
+  const data = (await res.json()) as { usedCredits?: number };
+  return Number(data.usedCredits || 0);
+}
+
+const V4_SPEAKERS: Record<string, string> = {
+  "en-IN": "simran_en_customer",
+  "hi-IN": "aparna_hi_customer",
+  "bn-IN": "roopa_bn_conversational",
+  "ta-IN": "gokul_ta_narration",
+  "te-IN": "kavitha_te_conversation",
+  "mr-IN": "ishita_mr_conversational",
+  "gu-IN": "bhavik_gu_conversation",
+  "kn-IN": "chaitra_kn_conversation",
+  "pa-IN": "anand_pa_conversation",
+  "ml-IN": "aparna_hi_customer",
+  "od-IN": "aparna_hi_customer",
+};
+const TTS_SUPPORTED_LANGS = new Set([
+  "en-IN", "hi-IN", "bn-IN", "ta-IN", "te-IN",
+  "gu-IN", "kn-IN", "ml-IN", "mr-IN", "pa-IN", "od-IN", "or-IN",
+]);
+const MAYURA_LANGS = new Set([
+  "en-IN", "hi-IN", "bn-IN", "ta-IN", "te-IN",
+  "gu-IN", "kn-IN", "ml-IN", "mr-IN", "pa-IN", "od-IN", "or-IN", "auto",
+]);
+
+const MOCK_TRANSLATIONS: Record<string, string> = {
+  "hi-IN": "नमस्ते दादी, आप कैसी हैं? मैंने आज खाना खा लिया और आपकी बहुत याद आ रही थी।",
+  "ta-IN": "வணக்கம் பாட்டி, நீங்கள் எப்படி இருக்கிறீர்கள்? நான் சாப்பிட்டேன், உங்களை மிகவும் நினைத்தேன்.",
+  "te-IN": "నమస్తే నాన్నమ్మ, మీరు ఎలా ఉన్నారు? నేను భోజనం చేశాను, మిమ్మల్ని చాలా గుర్తు చేసుకున్నాను.",
+  "bn-IN": "নমস্কার ঠাকুমা, তুমি কেমন আছো? আমি খেয়ে নিয়েছি আর তোমাকে খুব মনে পড়ছিল।",
+  "mr-IN": "नमस्कार आजी, तुम्ही कशा आहात? मी जेवण केले आणि तुमची खूप आठवण येत होती.",
+  "gu-IN": "નમસ્તે દાદી, તમે કેમ છો? મેં જમી લીધું અને તમારી ખૂબ યાદ આવતી હતી.",
+  "kn-IN": "ನಮಸ್ಕಾರ ಅಜ್ಜಿ, ನೀವು ಹೇಗಿದ್ದೀರಿ? ನಾನು ಊಟ ಮಾಡಿದೆ, ನಿಮ್ಮನ್ನು ತುಂಬಾ ನೆನಪಿಸಿಕೊಳ್ಳುತ್ತಿದ್ದೆ.",
+  "ml-IN": "നമസ്കാരം മുത്തശ്ശി, സുഖമാണോ? ഞാൻ ഭക്ഷണം കഴിച്ചു, നിങ്ങളെ ഒരുപാട് മിസ്സ് ചെയ്യുന്നു.",
+  "pa-IN": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਦਾਦੀ ਜੀ, ਤੁਸੀਂ ਕਿਵੇਂ ਹੋ? ਮੈਂ ਖਾਣਾ ਖਾ ਲਿਆ ਅਤੇ ਤੁਹਾਡੀ ਬਹੁਤ ਯਾਦ ਆ ਰਹੀ ਸੀ।",
+  "od-IN": "ନମସ୍କାର ଜେଜେମା, ଆପଣ କେମିତି ଅଛନ୍ତି? ମୁଁ ଖାଇସାରିଛି ଆଉ ଆପଣଙ୍କୁ ବହୁਤ ମନେ ପକାଉଥିଲି।",
+  "en-IN": "Hello Grandma, how are you doing? I had my meal and was missing you a lot.",
+};
+
+function jsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+    },
+  });
+}
+
+function isAllowedOrigin(request: Request): boolean {
+  const origin = request.headers.get("Origin");
+  if (!origin) return true; // Same-origin/direct curl without Origin header
+  try {
+    const host = new URL(origin).hostname;
+    return (
+      host === "baatcheet.siddhamjain.xyz" ||
+      host === "vaanisetu.siddhamjain.xyz" ||
+      host === "vaanisetu.siddhamj201.workers.dev" ||
+      host === "localhost" ||
+      host === "127.0.0.1"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function errorResponse(message: string, status = 400, code?: string): Response {
+  return jsonResponse({ error: message, code }, status);
+}
+
+function isDryRun(env: Env, clientFlag?: unknown): boolean {
+  return env.DRY_RUN === "true" || clientFlag === true || clientFlag === "true";
+}
+
+function requireApiKey(env: Env): string {
+  const key = env.SARVAM_API_KEY?.trim();
+  if (!key) {
+    throw new HttpError(
+      "SARVAM_API_KEY is not configured. Add it in .dev.vars or Cloudflare Worker Secrets, or enable Dry-Run Mode.",
+      503,
+      "MISSING_API_KEY"
+    );
+  }
+  return key;
+}
+
+class HttpError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public code?: string
+  ) {
+    super(message);
+  }
+}
+
+async function sarvamFetch(
+  path: string,
+  apiKey: string,
+  init: RequestInit
+): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set("api-subscription-key", apiKey);
+
+  const res = await fetch(`${SARVAM_BASE}${path}`, {
+    ...init,
+    headers,
+  });
+
+  if (res.status === 402) {
+    throw new HttpError(
+      "Sarvam API credits exhausted (402). Switch to Dry-Run Mode or top up credits.",
+      402,
+      "INSUFFICIENT_CREDITS"
+    );
+  }
+  if (res.status === 429) {
+    throw new HttpError(
+      "Sarvam API rate limit reached (429). Please wait a moment and retry.",
+      429,
+      "RATE_LIMITED"
+    );
+  }
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new HttpError(
+      `Sarvam API error (${res.status}): ${text.slice(0, 220) || res.statusText}`,
+      res.status >= 500 ? 502 : res.status,
+      "SARVAM_API_ERROR"
+    );
+  }
+  return res;
+}
+
+async function transcribeAudio(
+  audioBlob: Blob,
+  languageCode: string,
+  mode: string,
+  apiKey: string
+): Promise<{ transcript: string; detectedLang: string }> {
+  const form = new FormData();
+  form.append("file", audioBlob, "utterance.webm");
+  form.append("model", "saaras:v4");
+  if (languageCode && languageCode !== "auto") {
+    form.append("language_code", languageCode);
+  }
+  form.append("mode", mode || "codemix");
+
+  const res = await sarvamFetch("/speech-to-text", apiKey, {
+    method: "POST",
+    body: form,
+  });
+
+  const data = (await res.json()) as {
+    transcript?: string;
+    language_code?: string;
+  };
+  return {
+    transcript: (data.transcript || "").trim(),
+    detectedLang: data.language_code || languageCode || "en-IN",
+  };
+}
+
+async function translateWithTone(
+  text: string,
+  sourceLang: string,
+  targetLang: string,
+  tone: RelationshipTone,
+  includeIdiomNote: boolean,
+  apiKey: string
+): Promise<{ translatedText: string; idiomNote: string; usedLLM: boolean }> {
+  if (!text.trim()) {
+    return { translatedText: "", idiomNote: "", usedLLM: false };
+  }
+
+  // Use Sarvam 105B when cultural relationship tone or idiom detection is requested
+  if (tone !== "friend" || includeIdiomNote) {
+    const toneInstruction =
+      tone === "elder"
+        ? "Use deeply respectful, warm Indian family honorifics (like aap/ji/warm elder respect). Keep it natural and affectionate."
+        : tone === "parent"
+          ? "Use warm, affectionate, respectful family phrasing suitable for speaking with parents."
+          : "Use natural, friendly conversational phrasing.";
+
+    const prompt = [
+      `The speaker's message may contain code-mixed speech across multiple languages (e.g. Hindi + Punjabi + English).`,
+      `Translate the ENTIRE message faithfully into ONLY ${targetLang}.`,
+      toneInstruction,
+      `Do not leave words from other languages untranslated, and do not add extra words, embellish, censor, mask, or replace any words with asterisks.`,
+      includeIdiomNote
+        ? `If there is an affectionate cultural phrase or idiom, add a short 1-sentence English explanation in "idiomNote"; otherwise set "idiomNote" to "".`
+        : `Set "idiomNote" to "".`,
+      `Return ONLY valid JSON with keys "translatedText" and "idiomNote".`,
+      `Message: """${text}"""`,
+    ].join("\n");
+
+    try {
+      const res = await sarvamFetch("/v1/chat/completions", apiKey, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "sarvam-105b",
+          temperature: 0.3,
+          max_tokens: 300,
+          messages: [
+            {
+              role: "system",
+              content:
+                "You are VaaniSetu, a culturally fluent Indian family translator. Output strict JSON only.",
+            },
+            { role: "user", content: prompt },
+          ],
+        }),
+      });
+
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const raw = data.choices?.[0]?.message?.content || "";
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]) as {
+          translatedText?: string;
+          idiomNote?: string;
+        };
+        if (parsed.translatedText) {
+          return {
+            translatedText: parsed.translatedText.trim(),
+            idiomNote: (parsed.idiomNote || "").trim(),
+            usedLLM: true,
+          };
+        }
+      }
+    } catch {
+      // Fallback cleanly to Mayura below if LLM JSON parsing fails
+    }
+  }
+
+  if (sourceLang && sourceLang !== "auto" && sourceLang === targetLang) {
+    return { translatedText: text, idiomNote: "", usedLLM: false };
+  }
+
+  const useMayura = MAYURA_LANGS.has(sourceLang || "auto") && MAYURA_LANGS.has(targetLang);
+  const res = await sarvamFetch("/translate", apiKey, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      input: text,
+      source_language_code: sourceLang || "auto",
+      target_language_code: targetLang,
+      model: useMayura ? "mayura:v1" : "sarvam-translate:v1",
+      mode: useMayura ? (tone === "elder" ? "formal" : "modern-colloquial") : "formal",
+    }),
+  });
+
+  const data = (await res.json()) as { translated_text?: string };
+  return {
+    translatedText: (data.translated_text || text).trim(),
+    idiomNote: "",
+    usedLLM: false,
+  };
+}
+
+async function synthesizeSpeech(
+  text: string,
+  targetLang: string,
+  speaker: string,
+  pace: number,
+  apiKey: string
+): Promise<string> {
+  if (!text.trim()) return "";
+
+  const normalizedLang = targetLang === "or-IN" ? "od-IN" : targetLang;
+  if (!TTS_SUPPORTED_LANGS.has(normalizedLang)) {
+    return "";
+  }
+  const resolvedSpeaker =
+    speaker && speaker.includes("_")
+      ? speaker
+      : V4_SPEAKERS[normalizedLang] || "aparna_hi_customer";
+
+  const res = await sarvamFetch("/text-to-speech", apiKey, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      text: text.slice(0, 1500),
+      target_language_code: normalizedLang,
+      speaker: resolvedSpeaker,
+      pace: Math.min(1.5, Math.max(0.7, pace || 1.0)),
+      model: "bulbul:v4-flash",
+    }),
+  });
+
+  const data = (await res.json()) as { audios?: string[] };
+  return data.audios?.[0] || "";
+}
+
+async function handleTranslateSpeech(request: Request, env: Env): Promise<Response> {
+  const form = await request.formData();
+  const dryRun = isDryRun(env, form.get("dryRun"));
+  const sourceLang = String(form.get("sourceLang") || "en-IN");
+  const targetLangsRaw = String(form.get("targetLangs") || "hi-IN");
+  const targetLangs = [...new Set(targetLangsRaw.split(",").map((s) => s.trim()).filter(Boolean))];
+  const tone = (String(form.get("tone") || "elder") as RelationshipTone) || "elder";
+  const speaker = String(form.get("speaker") || "anushka");
+  const includeIdiomNote = form.get("idiomNote") === "true";
+
+  if (dryRun) {
+    const primaryTarget = targetLangs[0] || "hi-IN";
+    const outputs: Record<string, { translatedText: string; idiomNote: string; audioBase64: string }> = {};
+    for (const lang of targetLangs) {
+      outputs[lang] = {
+        translatedText: MOCK_TRANSLATIONS[lang] || MOCK_TRANSLATIONS["en-IN"],
+        idiomNote:
+          includeIdiomNote && lang !== "en-IN"
+            ? '"Yaad aa rahi thi" expresses deep family affection — "I was fondly missing you."'
+            : "",
+        audioBase64: "",
+      };
+    }
+    return jsonResponse({
+      dryRun: true,
+      originalText: "Hello Grandma, how are you? I had my meal and was missing you a lot.",
+      detectedLang: sourceLang,
+      outputs,
+      primaryTarget,
+      estimatedCredits: 0,
+    });
+  }
+
+  const audioFile = form.get("file") as Blob | string | null;
+  if (!audioFile || typeof audioFile === "string" || audioFile.size === 0) {
+    return errorResponse("Missing audio recording", 400, "NO_AUDIO");
+  }
+
+  const apiKey = requireApiKey(env);
+  await assertUnderHardLimit(env);
+  const stt = await transcribeAudio(audioFile, sourceLang, "codemix", apiKey);
+  if (!stt.transcript) {
+    await recordHardCredits(env, 0.08);
+    return jsonResponse({
+      dryRun: false,
+      originalText: "",
+      detectedLang: stt.detectedLang,
+      outputs: {},
+    });
+  }
+
+  let estCredits = 0.08;
+  const outputs: Record<string, { translatedText: string; idiomNote: string; audioBase64: string }> = {};
+
+  for (const lang of targetLangs) {
+    const translated = await translateWithTone(
+      stt.transcript,
+      stt.detectedLang,
+      lang,
+      tone,
+      includeIdiomNote,
+      apiKey
+    );
+    const audioBase64 = await synthesizeSpeech(
+      translated.translatedText,
+      lang,
+      speaker,
+      1.0,
+      apiKey
+    );
+    estCredits += 0.42;
+    outputs[lang] = {
+      translatedText: translated.translatedText,
+      idiomNote: translated.idiomNote,
+      audioBase64,
+    };
+  }
+
+  await recordHardCredits(env, Number(estCredits.toFixed(2)));
+  return jsonResponse({
+    dryRun: false,
+    originalText: stt.transcript,
+    detectedLang: stt.detectedLang,
+    outputs,
+  });
+}
+
+async function handleStt(request: Request, env: Env): Promise<Response> {
+  const form = await request.formData();
+  const dryRun = isDryRun(env, form.get("dryRun"));
+  const languageCode = String(form.get("languageCode") || "auto");
+  const mode = String(form.get("mode") || "codemix");
+
+  if (dryRun) {
+    return jsonResponse({
+      dryRun: true,
+      transcript: "Namaste Dadi, main kal Sunday ko aapko video call karunga!",
+      detectedLang: languageCode === "auto" ? "hi-IN" : languageCode,
+      estimatedCredits: 0,
+    });
+  }
+
+  const audioFile = form.get("file") as Blob | string | null;
+  if (!audioFile || typeof audioFile === "string" || audioFile.size === 0) {
+    return errorResponse("Missing audio file", 400, "NO_AUDIO");
+  }
+
+  const apiKey = requireApiKey(env);
+  await assertUnderHardLimit(env);
+  const res = await transcribeAudio(audioFile, languageCode, mode, apiKey);
+  await recordHardCredits(env, 0.1);
+  return jsonResponse({
+    dryRun: false,
+    ...res,
+  });
+}
+
+async function handleTranslate(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json()) as {
+    text?: string;
+    sourceLang?: string;
+    targetLang?: string;
+    tone?: RelationshipTone;
+    idiomNote?: boolean;
+    speak?: boolean;
+    speaker?: string;
+    dryRun?: boolean;
+  };
+
+  const text = (body.text || "").trim();
+  if (!text) return errorResponse("Text is required", 400, "EMPTY_TEXT");
+
+  const targetLang = body.targetLang || "hi-IN";
+  const sourceLang = body.sourceLang || "auto";
+  const tone = body.tone || "elder";
+
+  if (isDryRun(env, body.dryRun)) {
+    return jsonResponse({
+      dryRun: true,
+      translatedText: `[Dry-Run ${targetLang}] ${text}`,
+      idiomNote: "",
+      audioBase64: "",
+      estimatedCredits: 0,
+    });
+  }
+
+  const apiKey = requireApiKey(env);
+  await assertUnderHardLimit(env);
+  const translated = await translateWithTone(
+    text,
+    sourceLang,
+    targetLang,
+    tone,
+    Boolean(body.idiomNote),
+    apiKey
+  );
+
+  let audioBase64 = "";
+  let estCredits = Math.max(0.1, (text.length / 1000) * 2);
+  if (body.speak) {
+    audioBase64 = await synthesizeSpeech(
+      translated.translatedText,
+      targetLang,
+      body.speaker || "anushka",
+      1.0,
+      apiKey
+    );
+    estCredits += Math.max(0.1, (translated.translatedText.length / 1000) * 2);
+  }
+
+  const rounded = Number(estCredits.toFixed(2));
+  await recordHardCredits(env, rounded);
+  return jsonResponse({
+    dryRun: false,
+    translatedText: translated.translatedText,
+    idiomNote: translated.idiomNote,
+    audioBase64,
+  });
+}
+
+async function handleTts(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json()) as {
+    text?: string;
+    targetLang?: string;
+    speaker?: string;
+    pace?: number;
+    dryRun?: boolean;
+  };
+
+  const text = (body.text || "").trim();
+  if (!text) return errorResponse("Text is required", 400, "EMPTY_TEXT");
+
+  if (isDryRun(env, body.dryRun)) {
+    return jsonResponse({
+      dryRun: true,
+      audioBase64: "",
+      notice: "Dry-Run Mode active: switch off Dry-Run to generate live Bulbul v4 Flash audio.",
+      estimatedCredits: 0,
+    });
+  }
+
+  const apiKey = requireApiKey(env);
+  await assertUnderHardLimit(env);
+  const audioBase64 = await synthesizeSpeech(
+    text,
+    body.targetLang || "hi-IN",
+    body.speaker || "anushka",
+    body.pace || 1.0,
+    apiKey
+  );
+  const estCredits = Number(Math.max(0.1, (text.length / 1000) * 2).toFixed(2));
+  await recordHardCredits(env, estCredits);
+
+  return jsonResponse({
+    dryRun: false,
+    audioBase64,
+  });
+}
+
+async function handleSummarize(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json()) as {
+    transcripts?: Array<{ speaker: string; original: string; translated: string }>;
+    targetLang?: string;
+    dryRun?: boolean;
+  };
+
+  const items = body.transcripts || [];
+  const targetLang = body.targetLang || "hi-IN";
+
+  if (isDryRun(env, body.dryRun) || items.length === 0) {
+    return jsonResponse({
+      dryRun: true,
+      title: "Sunday Family Catch-Up",
+      englishSummary:
+        "You caught up with family, checked in on everyone's health, and shared a warm story from the week.",
+      nativeSummary:
+        MOCK_TRANSLATIONS[targetLang] ||
+        "परिवार के साथ प्यारी बातचीत हुई और सबने एक-दूसरे का हालचाल पूछा।",
+      highlights: [
+        "Shared updates about daily meals and health",
+        "Planned to connect again next Sunday",
+      ],
+      estimatedCredits: 0,
+    });
+  }
+
+  const apiKey = requireApiKey(env);
+  await assertUnderHardLimit(env);
+  const convo = items
+    .slice(-40)
+    .map((t) => `${t.speaker}: ${t.original} (${t.translated})`)
+    .join("\n");
+
+  const res = await sarvamFetch("/v1/chat/completions", apiKey, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "sarvam-105b",
+      temperature: 0.4,
+      max_tokens: 450,
+      messages: [
+        {
+          role: "system",
+          content:
+            "You create warm, concise bilingual family call memory cards. Output strict JSON with keys: title, englishSummary, nativeSummary, highlights (array of 2-3 short strings).",
+        },
+        {
+          role: "user",
+          content: `Create a warm Family Memory Card in English and ${targetLang} from this call:\n${convo}`,
+        },
+      ],
+    }),
+  });
+
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const raw = data.choices?.[0]?.message?.content || "";
+  const match = raw.match(/\{[\s\S]*\}/);
+  if (match) {
+    try {
+      const parsed = JSON.parse(match[0]);
+      return jsonResponse({
+        dryRun: false,
+        ...parsed,
+        estimatedCredits: 0.3,
+      });
+    } catch {
+      // Fall through to structured fallback
+    }
+  }
+
+  return jsonResponse({
+    dryRun: false,
+    title: "Family Call Memory",
+    englishSummary: raw.slice(0, 300) || "Warm family catch-up call.",
+    nativeSummary: "",
+    highlights: ["Connected across languages with VaaniSetu"],
+    estimatedCredits: 0.3,
+  });
+}
+
+async function handleVoiceClone(request: Request, env: Env): Promise<Response> {
+  const form = await request.formData();
+  const dryRun = isDryRun(env, form.get("dryRun"));
+  const name = String(form.get("name") || "FamilyVoice");
+
+  if (dryRun) {
+    return jsonResponse({
+      dryRun: true,
+      voiceId: "anushka",
+      status: "Mock voice clone ready (using Bulbul v4 Flash preview in Dry-Run).",
+      estimatedCredits: 0,
+    });
+  }
+
+  const audioFile = form.get("file") as Blob | string | null;
+  if (!audioFile || typeof audioFile === "string" || audioFile.size === 0) {
+    return errorResponse("Please record or upload a 10-second voice sample.", 400);
+  }
+
+  const apiKey = requireApiKey(env);
+  const body = new FormData();
+  body.append("file", audioFile, "sample.webm");
+  body.append("name", name);
+
+  try {
+    const res = await sarvamFetch("/voices/clone", apiKey, {
+      method: "POST",
+      body,
+    });
+    const data = (await res.json()) as { voice_id?: string; id?: string };
+    return jsonResponse({
+      dryRun: false,
+      voiceId: data.voice_id || data.id || "anushka",
+      status: "Instant Voice Clone active for this session!",
+      estimatedCredits: 1.0,
+    });
+  } catch (err) {
+    // Graceful fallback so Beta voice cloning never blocks a call demo
+    return jsonResponse({
+      dryRun: false,
+      voiceId: "anushka",
+      fallback: true,
+      status:
+        err instanceof Error
+          ? `Voice cloning beta unavailable (${err.message}); using Bulbul v4 Flash voice.`
+          : "Using Bulbul v4 Flash voice.",
+      estimatedCredits: 0,
+    });
+  }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+
+    // WebSocket room signaling routed to Durable Object
+    if (url.pathname.startsWith("/ws/")) {
+      const roomCode = url.pathname.slice(4).replace(/[^a-zA-Z0-9_-]/g, "") || "family-home";
+      const id = env.CALL_ROOM.idFromName(roomCode);
+      const stub = env.CALL_ROOM.get(id);
+      return stub.fetch(request);
+    }
+
+    try {
+      if (request.method === "GET" && url.pathname === "/api/health") {
+        return jsonResponse({
+          ok: true,
+          mode: Boolean(env.SARVAM_API_KEY?.trim()) && env.DRY_RUN !== "true" ? "live" : "demo",
+        });
+      }
+
+      if (request.method === "GET" && url.pathname.startsWith("/api/room-info/")) {
+        const roomCode = url.pathname.slice("/api/room-info/".length).replace(/[^a-zA-Z0-9_-]/g, "");
+        if (!roomCode) return errorResponse("Invalid room", 400);
+        const id = env.CALL_ROOM.idFromName(roomCode);
+        const stub = env.CALL_ROOM.get(id);
+        const infoRes = await stub.fetch("https://room/_info");
+        return new Response(infoRes.body, {
+          status: 200,
+          headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+        });
+      }
+
+      if (request.method === "POST") {
+        if (!isAllowedOrigin(request)) {
+          return errorResponse("Forbidden origin", 403, "FORBIDDEN_ORIGIN");
+        }
+        if (url.pathname === "/api/translate-speech") return await handleTranslateSpeech(request, env);
+        if (url.pathname === "/api/stt") return await handleStt(request, env);
+        if (url.pathname === "/api/translate") return await handleTranslate(request, env);
+        if (url.pathname === "/api/tts") return await handleTts(request, env);
+        if (url.pathname === "/api/summarize") return await handleSummarize(request, env);
+        if (url.pathname === "/api/voice-clone") return await handleVoiceClone(request, env);
+      }
+    } catch (err) {
+      if (err instanceof HttpError) {
+        return errorResponse(err.message, err.status, err.code);
+      }
+      return errorResponse(err instanceof Error ? err.message : "Internal server error", 500);
+    }
+
+    const assetRes = await env.ASSETS.fetch(request);
+    const headers = new Headers(assetRes.headers);
+    headers.set("X-Frame-Options", "DENY");
+    headers.set("X-Content-Type-Options", "nosniff");
+    headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    return new Response(assetRes.body, {
+      status: assetRes.status,
+      statusText: assetRes.statusText,
+      headers,
+    });
+  },
+};

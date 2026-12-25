@@ -1,0 +1,15 @@
+{
+  "name": "BaatCheet — Live Translated Calling",
+  "short_name": "BaatCheet",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#1B1C4B",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
