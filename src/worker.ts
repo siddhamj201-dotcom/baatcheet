@@ -745,6 +745,10 @@ export default {
       return errorResponse(err instanceof Error ? err.message : "Internal server error", 500);
     }
 
+    if ((request.method === "GET" || request.method === "HEAD") && (url.pathname === "/vid1" || url.pathname === "/vid1/")) {
+      return env.ASSETS.fetch(new Request(new URL("/vid1.mp4", url.origin), request));
+    }
+
     const assetRes = await env.ASSETS.fetch(request);
     const headers = new Headers(assetRes.headers);
     headers.set("X-Frame-Options", "DENY");
