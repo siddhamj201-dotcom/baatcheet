@@ -660,7 +660,9 @@ async function togglePttRecording() {
     state.isRecordingPtt = false;
     $("pttBtn").classList.remove("recording");
     $("pttLabel").textContent = "Mic: Off";
-    state.ws?.send(JSON.stringify({ type: "lang-update", micEnabled: false }));
+    if (state.ws?.readyState === WebSocket.OPEN) {
+      state.ws.send(JSON.stringify({ type: "lang-update", micEnabled: false }));
+    }
     renderVideoGrid();
     if (state.mediaRecorder?.state === "recording") {
       state.mediaRecorder.stop();
@@ -691,7 +693,9 @@ async function togglePttRecording() {
   state.isRecordingPtt = true;
   $("pttBtn").classList.add("recording");
   $("pttLabel").textContent = "Mic: On";
-  state.ws?.send(JSON.stringify({ type: "lang-update", micEnabled: true }));
+  if (state.ws?.readyState === WebSocket.OPEN) {
+    state.ws.send(JSON.stringify({ type: "lang-update", micEnabled: true }));
+  }
   renderVideoGrid();
 
   // Noise-filtered audio graph + speech-only recording (0 audio sent during silence)
