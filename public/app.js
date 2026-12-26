@@ -201,7 +201,101 @@ const state = {
   audioChunks: [],
   audioQueue: [],
   isPlayingAudio: false,
+  myNumber: "",
+  myUsername: "",
+  authToken: "",
+  callStartedAt: 0,
+  callUsedVideo: false,
+  callMaxPeers: 1,
+  callPeerName: "",
+  callPeerNumber: "",
 };
+
+const HISTORY_KEY = "baatcheet_history_v1";
+const CONTACTS_KEY = "baatcheet_contacts_v1";
+const DEVICE_KEY = "baatcheet_device_id_v1";
+
+function loadJson(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || "null") ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function saveJson(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+}
+function getDeviceKey() {
+  let k = localStorage.getItem(DEVICE_KEY);
+  if (!k) {
+    k = crypto.randomUUID();
+    localStorage.setItem(DEVICE_KEY, k);
+  }
+  return k;
+}
+function formatDuration(sec) {
+  const s = Math.max(0, Math.round(sec));
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+function updateAccountUi() {
+  const btn = $("openAccountBtn");
+  if (btn) btn.textContent = state.myUsername ? `@${state.myUsername}` : (state.myNumber || "My ID");
+  if ($("myNumberDisplay")) $("myNumberDisplay").textContent = state.myNumber || "Not generated yet";
+  if ($("myUsernameDisplay")) $("myUsernameDisplay").textContent = state.myUsername ? `@${state.myUsername}` : "Not set";
+  if ($("usernameInput") && state.myUsername) $("usernameInput").value = state.myUsername;
+}
+async function ensureMyId() {
+  const name = $("joinName")?.value.trim() || state.selfName || "Family Member";
+  const outputLang = $("joinOutputLang")?.value || state.outputLang || "hi-IN";
+  const res = await fetch("/api/directory/register-guest", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ clientKey: getDeviceKey(), name, outputLang }),
+  }).then((r) => r.json());
+  if (res.number) {
+    state.myNumber = res.number;
+    state.myUsername = res.username || "";
+    state.authToken = res.token || "";
+    savePrefs({ myNumber: state.myNumber, myUsername: state.myUsername, authToken: state.authToken });
+    updateAccountUi();
+  }
+}
+function renderHistoryList() {
+  const list = $("historyList");
+  if (!list) return;
+  const items = loadJson(HISTORY_KEY, []);
+  if (!items.length) {
+    list.innerHTML = `<div class="muted-note">No calls yet. Your completed calls will appear here.</div>`;
+    return;
+  }
+  list.innerHTML = items.map((h) => `
+    <div class="history-item">
+      <div>
+        <strong>${escapeHtml(h.name || "Family Call")}</strong>
+        <div class="muted-note">${escapeHtml(h.number || "Guest")} · ${h.callType} · ${h.people} ${h.people === 1 ? "person" : "people"} · ${formatDuration(h.durationSec)}</div>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" data-recall="${escapeHtml(h.roomCode)}">Call</button>
+    </div>
+  `).join("");
+}
+function renderContactsList() {
+  const list = $("contactsList");
+  if (!list) return;
+  const items = loadJson(CONTACTS_KEY, []);
+  if (!items.length) {
+    list.innerHTML = `<div class="muted-note">No saved contacts yet. Search an @username or 8-digit number to save.</div>`;
+    return;
+  }
+  list.innerHTML = items.map((c) => `
+    <div class="history-item">
+      <div>
+        <strong>${escapeHtml(c.name || c.username || c.number)}</strong>
+        <div class="muted-note">${c.username ? `@${escapeHtml(c.username)} · ` : ""}${escapeHtml(c.number || "")}</div>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" data-dial="${escapeHtml(c.number || "")}">Call</button>
+    </div>
+  `).join("");
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -350,6 +444,11 @@ function renderVideoGrid() {
   }
 
   const count = 1 + state.peers.size;
+  if (state.callStartedAt && count > state.callMaxPeers) state.callMaxPeers = count;
+  for (const entry of state.peers.values()) {
+    if (!state.callPeerName && entry.meta?.name) state.callPeerName = entry.meta.name;
+    if (!state.callPeerNumber && entry.meta?.number) state.callPeerNumber = entry.meta.number;
+  }
   grid.classList.toggle("group-grid", count > 2);
   $("peerCountBadge").textContent = `${count} in call`;
   const isFull = count >= (state.maxPeers || 2);
@@ -488,6 +587,11 @@ function startCallSession(customRoom = "") {
   state.maxPeers = state.roomType === "group" ? 6 : 2;
   state.videoEnabled = false;
   state.localStream = null;
+  state.callStartedAt = Date.now();
+  state.callUsedVideo = false;
+  state.callMaxPeers = 1;
+  state.callPeerName = "";
+  state.callPeerNumber = "";
   savePrefs({ name: state.selfName, outputLang: state.outputLang });
   applyAppLanguage(state.outputLang);
 
@@ -500,7 +604,7 @@ function startCallSession(customRoom = "") {
 
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const peerId = crypto.randomUUID().slice(0, 8);
-  const wsUrl = `${proto}//${location.host}/ws/${encodeURIComponent(state.roomCode)}?id=${peerId}&name=${encodeURIComponent(state.selfName)}&inputLang=auto&outputLang=${state.outputLang}&roomType=${state.roomType}&video=false&passcode=${encodeURIComponent(state.passcode)}`;
+  const wsUrl = `${proto}//${location.host}/ws/${encodeURIComponent(state.roomCode)}?id=${peerId}&name=${encodeURIComponent(state.selfName)}&number=${encodeURIComponent(state.myNumber || "")}&username=${encodeURIComponent(state.myUsername || "")}&inputLang=auto&outputLang=${state.outputLang}&roomType=${state.roomType}&video=false&passcode=${encodeURIComponent(state.passcode)}`;
 
   const ws = new WebSocket(wsUrl);
   state.ws = ws;
@@ -839,6 +943,21 @@ async function sendTextMessageToRoom(text) {
 }
 
 function endCall() {
+  if (state.callStartedAt > 0) {
+    const durationSec = Math.max(1, (Date.now() - state.callStartedAt) / 1000);
+    const items = loadJson(HISTORY_KEY, []);
+    items.unshift({
+      roomCode: state.roomCode,
+      name: state.callPeerName || (state.roomType === "group" ? "Group Family Call" : "Guest"),
+      number: state.callPeerNumber || "Guest",
+      people: state.callMaxPeers || 1,
+      durationSec,
+      callType: state.callUsedVideo ? "Video Call" : "Voice Call",
+      at: Date.now(),
+    });
+    saveJson(HISTORY_KEY, items.slice(0, 50));
+    state.callStartedAt = 0;
+  }
   state.isRecordingPtt = false;
   if (state.mediaRecorder?.state === "recording") state.mediaRecorder.stop();
   releaseMicHardware();
@@ -861,6 +980,10 @@ function endCall() {
 async function init() {
   const prefs = loadPrefs();
   const defOut = prefs.outputLang || "hi-IN";
+  state.myNumber = prefs.myNumber || "";
+  state.myUsername = prefs.myUsername || "";
+  state.authToken = prefs.authToken || "";
+  updateAccountUi();
   if (prefs.name) {
     $("joinName").value = prefs.name;
     $("inviteName").value = prefs.name;
@@ -997,40 +1120,156 @@ async function init() {
     renderVideoGrid();
   });
 
-  $("toggleCamBtn").addEventListener("click", async () => {
-    state.videoEnabled = !state.videoEnabled;
-    if (state.videoEnabled) {
-      try {
-        const camStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 640 } },
-        });
-        const vidTrack = camStream.getVideoTracks()[0];
-        if (vidTrack) {
-          if (!state.localStream) state.localStream = new MediaStream();
-          state.localStream.addTrack(vidTrack);
-          for (const entry of state.peers.values()) {
-            const sender = entry.pc.getSenders().find((s) => s.track?.kind === "video");
-            if (sender) await sender.replaceTrack(vidTrack);
-            else entry.pc.addTrack(vidTrack, state.localStream);
-          }
-        }
-      } catch {
-        state.videoEnabled = false;
-        showToast("Camera unavailable.");
-      }
-    } else {
-      for (const entry of state.peers.values()) {
-        const sender = entry.pc.getSenders().find((s) => s.track?.kind === "video");
-        if (sender) await sender.replaceTrack(null).catch(() => {});
-      }
-      state.localStream?.getVideoTracks().forEach((t) => {
-        t.stop();
-        state.localStream.removeTrack(t);
+  async function enableLocalCameraNow() {
+    state.videoEnabled = true;
+    try {
+      const camStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 640 } },
       });
+      const vidTrack = camStream.getVideoTracks()[0];
+      if (vidTrack) {
+        state.callUsedVideo = true;
+        if (!state.localStream) state.localStream = new MediaStream();
+        state.localStream.addTrack(vidTrack);
+        for (const entry of state.peers.values()) {
+          const sender = entry.pc.getSenders().find((s) => s.track?.kind === "video");
+          if (sender) await sender.replaceTrack(vidTrack);
+          else entry.pc.addTrack(vidTrack, state.localStream);
+        }
+      }
+    } catch {
+      state.videoEnabled = false;
+      showToast("Camera unavailable.");
     }
     $("toggleCamBtn").textContent = `Camera: ${state.videoEnabled ? "On" : "Off"}`;
-    state.ws?.send(JSON.stringify({ type: "lang-update", videoEnabled: state.videoEnabled }));
+    if (state.ws?.readyState === WebSocket.OPEN) {
+      state.ws.send(JSON.stringify({ type: "lang-update", videoEnabled: state.videoEnabled }));
+    }
     renderVideoGrid();
+  }
+
+  $("toggleCamBtn").addEventListener("click", async () => {
+    if (!state.videoEnabled) {
+      $("confirmCamModal")?.classList.remove("hidden");
+      return;
+    }
+    state.videoEnabled = false;
+    for (const entry of state.peers.values()) {
+      const sender = entry.pc.getSenders().find((s) => s.track?.kind === "video");
+      if (sender) await sender.replaceTrack(null).catch(() => {});
+    }
+    state.localStream?.getVideoTracks().forEach((t) => {
+      t.stop();
+      state.localStream.removeTrack(t);
+    });
+    $("toggleCamBtn").textContent = "Camera: Off";
+    if (state.ws?.readyState === WebSocket.OPEN) {
+      state.ws.send(JSON.stringify({ type: "lang-update", videoEnabled: false }));
+    }
+    renderVideoGrid();
+  });
+
+  $("confirmCamBtn")?.addEventListener("click", () => {
+    $("confirmCamModal")?.classList.add("hidden");
+    enableLocalCameraNow();
+  });
+  const closeCam = () => $("confirmCamModal")?.classList.add("hidden");
+  $("cancelCamBtn")?.addEventListener("click", closeCam);
+  $("closeCamModal")?.addEventListener("click", closeCam);
+
+  // Account & 8-digit number modal
+  $("openAccountBtn")?.addEventListener("click", () => {
+    $("accountModal")?.classList.remove("hidden");
+    if (!state.myNumber) ensureMyId().catch(() => {});
+  });
+  $("closeAccountModal")?.addEventListener("click", () => $("accountModal")?.classList.add("hidden"));
+  $("getMyIdBtn")?.addEventListener("click", () => {
+    ensureMyId().then(() => showToast(`Your BaatCheet ID: ${state.myNumber}`)).catch(() => showToast("Could not generate ID."));
+  });
+  $("usernameForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const u = $("usernameInput").value.trim().toLowerCase().replace(/^@/, "");
+    if (!state.authToken) await ensureMyId();
+    const r = await fetch("/api/directory/username", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: state.authToken, username: u }),
+    });
+    const data = await r.json();
+    if (!r.ok) { showToast(data.error || "Could not save username."); return; }
+    state.myUsername = data.username;
+    savePrefs({ myUsername: state.myUsername });
+    updateAccountUi();
+    showToast(`Saved @${state.myUsername}`);
+  });
+
+  // Search / Dial bar
+  async function runDirSearch() {
+    const q = $("dirSearchInput")?.value.trim() || "";
+    const box = $("dirSearchResults");
+    if (!q || !box) { box?.classList.add("hidden"); return; }
+    const data = await fetch(`/api/directory/search?q=${encodeURIComponent(q)}`).then((r) => r.json()).catch(() => ({ results: [] }));
+    box.classList.remove("hidden");
+    if (!data.results?.length) {
+      box.innerHTML = `<div class="muted-note">No matching @username or 8-digit number found.</div>`;
+      return;
+    }
+    box.innerHTML = data.results.map((u) => `
+      <div class="dir-item">
+        <div>
+          <strong>${escapeHtml(u.name)}</strong> ${u.username ? `<span>@${escapeHtml(u.username)}</span>` : ""}
+          <div class="muted-note">${escapeHtml(u.number)}</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="btn btn-outline btn-sm" data-save-contact='${escapeHtml(JSON.stringify(u))}'>Save</button>
+          <button type="button" class="btn btn-primary btn-sm" data-dial="${escapeHtml(u.number)}">Call</button>
+        </div>
+      </div>
+    `).join("");
+  }
+  $("dirSearchBtn")?.addEventListener("click", runDirSearch);
+  $("dirSearchInput")?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); runDirSearch(); } });
+  $("dirSearchResults")?.addEventListener("click", (e) => {
+    const saveBtn = e.target.closest("[data-save-contact]");
+    if (saveBtn) {
+      const c = JSON.parse(saveBtn.dataset.saveContact);
+      const list = loadJson(CONTACTS_KEY, []).filter((x) => x.number !== c.number);
+      list.unshift(c);
+      saveJson(CONTACTS_KEY, list);
+      showToast(`Saved ${c.name} to Contacts.`);
+      return;
+    }
+    const dialBtn = e.target.closest("[data-dial]");
+    if (dialBtn) {
+      state.callPeerNumber = dialBtn.dataset.dial;
+      startCallSession(`num-${dialBtn.dataset.dial.replace(/\D/g, "")}`);
+    }
+  });
+
+  // History & Contacts modal
+  $("openHistoryBtn")?.addEventListener("click", () => {
+    renderHistoryList();
+    renderContactsList();
+    $("historyModal")?.classList.remove("hidden");
+  });
+  $("closeHistoryModal")?.addEventListener("click", () => $("historyModal")?.classList.add("hidden"));
+  $("tabHistoryBtn")?.addEventListener("click", () => {
+    $("tabHistoryBtn").classList.add("active");
+    $("tabContactsBtn").classList.remove("active");
+    $("historyList").classList.remove("hidden");
+    $("contactsList").classList.add("hidden");
+  });
+  $("tabContactsBtn")?.addEventListener("click", () => {
+    $("tabContactsBtn").classList.add("active");
+    $("tabHistoryBtn").classList.remove("active");
+    $("contactsList").classList.remove("hidden");
+    $("historyList").classList.add("hidden");
+  });
+  $("historyModal")?.addEventListener("click", (e) => {
+    const recall = e.target.closest("[data-recall]");
+    if (recall) { $("historyModal").classList.add("hidden"); startCallSession(recall.dataset.recall); }
+    const dial = e.target.closest("[data-dial]");
+    if (dial) { $("historyModal").classList.add("hidden"); startCallSession(`num-${dial.dataset.dial.replace(/\D/g, "")}`); }
   });
 
   $("toggleChatBtn").addEventListener("click", () => $("textChatDrawer").classList.toggle("hidden"));

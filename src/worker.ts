@@ -6,6 +6,12 @@ export interface Env {
   SARVAM_API_KEY?: string;
   DRY_RUN?: string;
   MAX_SESSION_CREDITS?: string;
+  GOOGLE_CLIENT_ID?: string;
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 type RelationshipTone = "elder" | "parent" | "friend";
@@ -715,6 +721,23 @@ export default {
         });
       }
 
+      if (request.method === "GET" && url.pathname === "/api/config") {
+        return jsonResponse({
+          googleClientId: env.GOOGLE_CLIENT_ID || "",
+        });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/directory/search") {
+        const q = url.searchParams.get("q") || "";
+        const id = env.CALL_ROOM.idFromName("__global_directory__");
+        const stub = env.CALL_ROOM.get(id);
+        const res = await stub.fetch(`https://dir/_dir/search?q=${encodeURIComponent(q)}`);
+        return new Response(res.body, {
+          status: res.status,
+          headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+        });
+      }
+
       if (request.method === "GET" && url.pathname.startsWith("/api/room-info/")) {
         const roomCode = url.pathname.slice("/api/room-info/".length).replace(/[^a-zA-Z0-9_-]/g, "");
         if (!roomCode) return errorResponse("Invalid room", 400);
@@ -737,6 +760,55 @@ export default {
         if (url.pathname === "/api/tts") return await handleTts(request, env);
         if (url.pathname === "/api/summarize") return await handleSummarize(request, env);
         if (url.pathname === "/api/voice-clone") return await handleVoiceClone(request, env);
+        if (url.pathname === "/api/auth/google") {
+          const body = (await request.json().catch(() => ({}))) as { credential?: string; name?: string; outputLang?: string };
+          if (!body.credential) return errorResponse("Missing Google credential", 400);
+          const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(body.credential)}`);
+          if (!verifyRes.ok) return errorResponse("Invalid Google sign-in token", 401);
+          const info = (await verifyRes.json()) as { email?: string; name?: string; aud?: string; email_verified?: string };
+          if (!info.email || (env.GOOGLE_CLIENT_ID && info.aud !== env.GOOGLE_CLIENT_ID)) {
+            return errorResponse("Google token verification failed", 401);
+          }
+          const emailHash = await sha256Hex(info.email.toLowerCase());
+          const id = env.CALL_ROOM.idFromName("__global_directory__");
+          const stub = env.CALL_ROOM.get(id);
+          const regRes = await stub.fetch("https://dir/_dir/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              emailHash,
+              name: body.name || info.name || "BaatCheet User",
+              outputLang: body.outputLang || "hi-IN",
+            }),
+          });
+          const profile = (await regRes.json()) as Record<string, unknown>;
+          return jsonResponse({ ...profile, token: emailHash });
+        }
+        if (url.pathname === "/api/directory/username") {
+          const body = (await request.json().catch(() => ({}))) as { token?: string; username?: string };
+          const id = env.CALL_ROOM.idFromName("__global_directory__");
+          const stub = env.CALL_ROOM.get(id);
+          const res = await stub.fetch("https://dir/_dir/set-username", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ emailHash: body.token || "", username: body.username || "" }),
+          });
+          return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.pathname === "/api/directory/register-guest") {
+          const body = (await request.json().catch(() => ({}))) as { clientKey?: string; name?: string; outputLang?: string };
+          if (!body.clientKey) return errorResponse("Missing clientKey", 400);
+          const emailHash = await sha256Hex(`device:${body.clientKey}`);
+          const id = env.CALL_ROOM.idFromName("__global_directory__");
+          const stub = env.CALL_ROOM.get(id);
+          const regRes = await stub.fetch("https://dir/_dir/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ emailHash, name: body.name || "Family Member", outputLang: body.outputLang || "hi-IN" }),
+          });
+          const profile = (await regRes.json()) as Record<string, unknown>;
+          return jsonResponse({ ...profile, token: emailHash });
+        }
       }
     } catch (err) {
       if (err instanceof HttpError) {

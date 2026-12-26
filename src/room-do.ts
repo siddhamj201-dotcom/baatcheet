@@ -3,6 +3,8 @@ import { DurableObject } from "cloudflare:workers";
 export interface ParticipantMeta {
   id: string;
   name: string;
+  number?: string;
+  username?: string;
   inputLang: string;
   outputLang: string;
   videoEnabled: boolean;
@@ -54,6 +56,80 @@ export class CallRoom extends DurableObject {
       });
     }
 
+    // Internal persistent user directory (permanent 8-digit number + @username)
+    if (url.pathname === "/_dir/register" && request.method === "POST") {
+      const body = (await request.json().catch(() => ({}))) as {
+        emailHash?: string;
+        name?: string;
+        outputLang?: string;
+      };
+      const emailHash = String(body.emailHash || "").trim();
+      if (!emailHash) return new Response(JSON.stringify({ error: "Missing identity" }), { status: 400 });
+      type DirEntry = { number: string; username: string; name: string; outputLang: string };
+      const byHash = ((await this.ctx.storage.get<Record<string, DirEntry>>("dirByHash")) || {});
+      let entry = byHash[emailHash];
+      if (!entry) {
+        const usedNums = new Set(Object.values(byHash).map((e) => e.number));
+        let num = "";
+        do {
+          const digits = String(10000000 + Math.floor(Math.random() * 90000000));
+          num = `${digits.slice(0, 4)}-${digits.slice(4)}`;
+        } while (usedNums.has(num));
+        entry = {
+          number: num,
+          username: "",
+          name: String(body.name || "BaatCheet User").slice(0, 40),
+          outputLang: String(body.outputLang || "hi-IN"),
+        };
+        byHash[emailHash] = entry;
+        await this.ctx.storage.put("dirByHash", byHash);
+      } else {
+        if (body.name) entry.name = String(body.name).slice(0, 40);
+        if (body.outputLang) entry.outputLang = String(body.outputLang);
+        byHash[emailHash] = entry;
+        await this.ctx.storage.put("dirByHash", byHash);
+      }
+      return new Response(JSON.stringify(entry), { headers: { "Content-Type": "application/json" } });
+    }
+
+    if (url.pathname === "/_dir/set-username" && request.method === "POST") {
+      const body = (await request.json().catch(() => ({}))) as { emailHash?: string; username?: string };
+      const emailHash = String(body.emailHash || "").trim();
+      const username = String(body.username || "").trim().toLowerCase().replace(/^@/, "");
+      if (!emailHash || !/^[a-z0-9_]{3,20}$/.test(username)) {
+        return new Response(JSON.stringify({ error: "Username must be 3-20 letters, numbers, or _" }), { status: 400 });
+      }
+      type DirEntry = { number: string; username: string; name: string; outputLang: string };
+      const byHash = ((await this.ctx.storage.get<Record<string, DirEntry>>("dirByHash")) || {});
+      const entry = byHash[emailHash];
+      if (!entry) return new Response(JSON.stringify({ error: "Account not found" }), { status: 404 });
+      const taken = Object.entries(byHash).some(([h, e]) => h !== emailHash && e.username === username);
+      if (taken) return new Response(JSON.stringify({ error: "Username already taken" }), { status: 409 });
+      entry.username = username;
+      byHash[emailHash] = entry;
+      await this.ctx.storage.put("dirByHash", byHash);
+      return new Response(JSON.stringify(entry), { headers: { "Content-Type": "application/json" } });
+    }
+
+    if (url.pathname === "/_dir/search") {
+      const rawQ = String(url.searchParams.get("q") || "").trim().toLowerCase();
+      const q = rawQ.replace(/^@/, "");
+      const qDigits = q.replace(/\D/g, "");
+      type DirEntry = { number: string; username: string; name: string; outputLang: string };
+      const byHash = ((await this.ctx.storage.get<Record<string, DirEntry>>("dirByHash")) || {});
+      const results = Object.values(byHash)
+        .filter((e) => {
+          if (!q) return false;
+          if (qDigits.length >= 4 && e.number.replace(/\D/g, "").includes(qDigits)) return true;
+          if (e.username && e.username.includes(q)) return true;
+          if (e.name && e.name.toLowerCase().includes(q)) return true;
+          return false;
+        })
+        .slice(0, 10)
+        .map(({ number, username, name, outputLang }) => ({ number, username, name, outputLang }));
+      return new Response(JSON.stringify({ results }), { headers: { "Content-Type": "application/json" } });
+    }
+
     if (url.pathname === "/_ledger/spend" && request.method === "POST") {
       const body = (await request.json().catch(() => ({}))) as { add?: number; limit?: number };
       const used = (await this.ctx.storage.get<number>("creditsUsed")) || 0;
@@ -78,6 +154,8 @@ export class CallRoom extends DurableObject {
 
     const id = url.searchParams.get("id") || crypto.randomUUID().slice(0, 8);
     const name = (url.searchParams.get("name") || "Family Member").slice(0, 40);
+    const number = (url.searchParams.get("number") || "").slice(0, 12);
+    const username = (url.searchParams.get("username") || "").slice(0, 24);
     const inputLang = url.searchParams.get("inputLang") || "auto";
     const outputLang = url.searchParams.get("outputLang") || "hi-IN";
     const videoEnabled = url.searchParams.get("video") !== "false";
@@ -106,6 +184,8 @@ export class CallRoom extends DurableObject {
     const meta: ParticipantMeta = {
       id,
       name,
+      number,
+      username,
       inputLang,
       outputLang,
       videoEnabled,
