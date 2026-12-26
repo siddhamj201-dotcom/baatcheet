@@ -337,7 +337,6 @@ function renderVideoGrid() {
   }
 
   const count = 1 + state.peers.size;
-  const grid = $("videoGrid");
   grid.classList.toggle("group-grid", count > 2);
   $("peerCountBadge").textContent = `${count} in call`;
   const isFull = count >= (state.maxPeers || 2);
