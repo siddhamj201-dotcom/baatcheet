@@ -355,8 +355,91 @@ body {
 }
 
 @media (max-width: 768px) {
+  .topbar-inner {
+    padding: 8px 14px;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .brand-logo {
+    width: 32px;
+    height: 32px;
+  }
+  .brand-name {
+    font-size: 17px;
+  }
+  .brand-tag {
+    display: none;
+  }
+  .header-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .header-actions .btn-sm {
+    padding: 6px 10px;
+    font-size: 12px;
+    min-height: 32px;
+    white-space: nowrap;
+  }
+  .main-shell {
+    padding: 10px 14px;
+    overflow-x: hidden;
+    scrollbar-width: none;
+  }
+  .main-shell::-webkit-scrollbar {
+    display: none;
+  }
+  .lobby-hero {
+    margin-bottom: 12px;
+  }
+  .lobby-hero h1 {
+    font-size: clamp(22px, 6.2vw, 28px);
+    line-height: 1.15;
+  }
+  .profile-strip {
+    padding: 14px 14px;
+    margin-bottom: 0;
+  }
   .profile-grid {
     grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .field span {
+    font-size: 12px;
+  }
+  .field input,
+  .field select {
+    padding: 9px 11px;
+    font-size: 14px;
+    min-height: 38px;
+  }
+  .lobby-actions {
+    margin-top: 10px;
+    gap: 8px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .lobby-actions .btn-lg {
+    width: 100%;
+    justify-content: center;
+    padding: 10px 14px;
+    min-height: 42px;
+    font-size: 15px;
+  }
+  .enter-code-form {
+    width: 100%;
+    display: flex;
+    gap: 8px;
+  }
+  .enter-code-form input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 11px;
+    font-size: 14px;
+  }
+  .dir-search-row {
+    margin-top: 10px;
+    padding-top: 10px;
+    gap: 8px;
   }
   .home-options {
     grid-template-columns: 1fr;

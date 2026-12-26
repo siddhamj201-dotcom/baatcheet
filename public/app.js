@@ -1248,6 +1248,10 @@ async function init() {
 
   // History & Contacts modal
   $("openHistoryBtn")?.addEventListener("click", () => {
+    $("tabHistoryBtn")?.classList.add("active");
+    $("tabContactsBtn")?.classList.remove("active");
+    $("historyList")?.classList.remove("hidden");
+    $("contactsList")?.classList.add("hidden");
     renderHistoryList();
     renderContactsList();
     $("historyModal")?.classList.remove("hidden");
