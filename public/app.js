@@ -159,12 +159,25 @@ const UI_STRINGS = {
   },
 };
 
+function updateStartButtonLabel() {
+  const isGroup = $("joinRoomType")?.value === "group";
+  const btn = $("startCallCardBtn");
+  if (!btn) return;
+  if (isGroup) {
+    btn.textContent = "+ Start Group Call";
+  } else {
+    const dict = UI_STRINGS[$("joinOutputLang")?.value || state.outputLang] || UI_STRINGS["en-IN"];
+    btn.textContent = dict.startCall || "+ Start 1-on-1 Call";
+  }
+}
+
 function applyAppLanguage(langCode) {
   const dict = UI_STRINGS[langCode] || UI_STRINGS["en-IN"];
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.dataset.i18n;
     if (dict[key]) el.textContent = dict[key];
   });
+  updateStartButtonLabel();
 }
 
 const state = {
@@ -449,6 +462,7 @@ function requestStartConfirmation() {
   const roomType = $("joinRoomType")?.value || "1on1";
   const hasPass = Boolean($("joinPasscode").value.trim());
 
+  $("confirmJoinTitle").textContent = roomType === "group" ? "Start Group Call?" : "Start 1-on-1 Call?";
   $("confirmSummary").innerHTML = `
     <div><strong>Name:</strong> ${escapeHtml(name)}</div>
     <div><strong>Call Type:</strong> ${roomType === "group" ? "Group / Family (up to 6)" : "1-on-1 Call"}</div>
@@ -910,6 +924,8 @@ async function init() {
       applyAppLanguage(lang);
     });
   });
+
+  $("joinRoomType")?.addEventListener("change", updateStartButtonLabel);
 
   $("startCallCardBtn").addEventListener("click", requestStartConfirmation);
   $("enterCodeForm").addEventListener("submit", (e) => {
