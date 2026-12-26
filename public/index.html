@@ -47,6 +47,13 @@
               <select id="joinOutputLang"></select>
             </label>
             <label class="field">
+              <span>Call Type</span>
+              <select id="joinRoomType">
+                <option value="1on1">1-on-1 Call</option>
+                <option value="group">Group / Family (up to 6)</option>
+              </select>
+            </label>
+            <label class="field">
               <span data-i18n="passcodeLabel">Passcode (Optional)</span>
               <input id="joinPasscode" type="password" placeholder="Leave blank for open" maxlength="24" />
             </label>
@@ -139,6 +146,23 @@
           <span class="echo-badge hidden" id="echoGuardBadge">Echo Guard: Mic Paused</span>
         </div>
 
+        <!-- EFFECTS POPOVER (Background Blur/Backdrops + Audio Boost) -->
+        <div id="effectsPopover" class="effects-popover card hidden hide-elder" role="dialog" aria-label="Video and Audio Effects">
+          <div class="effects-group">
+            <span class="effects-label">Video Background</span>
+            <div class="effects-pills" id="bgPresetPills">
+              <button type="button" class="effect-pill active" data-bg="off">Off</button>
+              <button type="button" class="effect-pill" data-bg="blur">Soft Blur</button>
+              <button type="button" class="effect-pill" data-bg="warm">Warm Studio</button>
+              <button type="button" class="effect-pill" data-bg="indigo">Evening</button>
+            </div>
+          </div>
+          <label class="effects-toggle">
+            <input type="checkbox" id="audioEnhanceToggle" checked />
+            <span>Studio Voice Clarity &amp; Noise Gate</span>
+          </label>
+        </div>
+
         <!-- BOTTOM CONTROL DOCK -->
         <div class="control-dock card">
           <button type="button" id="pttBtn" class="btn btn-ptt recording">
@@ -148,6 +172,10 @@
 
           <button type="button" id="toggleCamBtn" class="btn btn-outline">
             Camera: Off
+          </button>
+
+          <button type="button" id="toggleEffectsBtn" class="btn btn-outline hide-elder">
+            Effects
           </button>
 
           <button type="button" id="toggleChatBtn" class="btn btn-outline hide-elder" data-i18n="chatBtn">

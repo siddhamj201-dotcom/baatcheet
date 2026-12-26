@@ -173,6 +173,10 @@ const state = {
   roomCode: "sunday-chai",
   passcode: "",
   outputLang: "hi-IN",
+  roomType: "1on1",
+  maxPeers: 2,
+  videoBg: "off",
+  audioEnhance: true,
   videoEnabled: false,
   dryRun: false,
   ws: null,
@@ -333,15 +337,18 @@ function renderVideoGrid() {
   }
 
   const count = 1 + state.peers.size;
+  const grid = $("videoGrid");
+  grid.classList.toggle("group-grid", count > 2);
   $("peerCountBadge").textContent = `${count} in call`;
-  const isFull = count >= 2;
+  const isFull = count >= (state.maxPeers || 2);
   $("activeMeetingUrl").classList.toggle("hidden", isFull);
   $("copyMeetingLinkBtn").classList.toggle("hidden", isFull);
 }
 
 function buildVideoTile({ id, name, outputLang, stream, muted, videoEnabled, micEnabled }) {
   const tile = document.createElement("div");
-  tile.className = `video-tile${micEnabled ? " speaking" : ""}`;
+  const bgCls = id === "self" && state.videoBg !== "off" ? ` bg-${state.videoBg}` : "";
+  tile.className = `video-tile${micEnabled ? " speaking" : ""}${bgCls}`;
   tile.id = `tile-${id}`;
   const palette = colorForPerson(name + id);
 
@@ -440,10 +447,12 @@ function requestStartConfirmation() {
     return;
   }
   const outLang = $("joinOutputLang").value;
+  const roomType = $("joinRoomType")?.value || "1on1";
   const hasPass = Boolean($("joinPasscode").value.trim());
 
   $("confirmSummary").innerHTML = `
     <div><strong>Name:</strong> ${escapeHtml(name)}</div>
+    <div><strong>Call Type:</strong> ${roomType === "group" ? "Group / Family (up to 6)" : "1-on-1 Call"}</div>
     <div><strong>Passcode:</strong> ${hasPass ? "Protected" : "Open"}</div>
     <div><strong>Language:</strong> ${langName(outLang)}</div>
     <div><strong>Mic:</strong> On · <strong>Camera:</strong> Off</div>
@@ -462,6 +471,8 @@ function startCallSession(customRoom = "") {
   state.roomCode = (customRoom || generateMeetCode()).replace(/[^a-zA-Z0-9_-]/g, "-");
   state.passcode = $("joinPasscode").value.trim();
   state.outputLang = $("joinOutputLang").value;
+  state.roomType = $("joinRoomType")?.value === "group" ? "group" : "1on1";
+  state.maxPeers = state.roomType === "group" ? 6 : 2;
   state.videoEnabled = false;
   state.localStream = null;
   savePrefs({ name: state.selfName, outputLang: state.outputLang });
@@ -470,13 +481,13 @@ function startCallSession(customRoom = "") {
   history.pushState({}, "", `/${encodeURIComponent(state.roomCode)}${document.body.classList.contains("elder-mode") ? "?mode=elder" : ""}`);
 
   $("liveOutputLang").value = state.outputLang;
-  $("activeRoomLabel").textContent = "1-on-1 Call";
+  $("activeRoomLabel").textContent = state.roomType === "group" ? "Group Family Call" : "1-on-1 Call";
   $("activeMeetingUrl").textContent = `${location.origin}/${encodeURIComponent(state.roomCode)}`;
   $("toggleCamBtn").textContent = "Camera: Off";
 
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const peerId = crypto.randomUUID().slice(0, 8);
-  const wsUrl = `${proto}//${location.host}/ws/${encodeURIComponent(state.roomCode)}?id=${peerId}&name=${encodeURIComponent(state.selfName)}&inputLang=auto&outputLang=${state.outputLang}&video=false&passcode=${encodeURIComponent(state.passcode)}`;
+  const wsUrl = `${proto}//${location.host}/ws/${encodeURIComponent(state.roomCode)}?id=${peerId}&name=${encodeURIComponent(state.selfName)}&inputLang=auto&outputLang=${state.outputLang}&roomType=${state.roomType}&video=false&passcode=${encodeURIComponent(state.passcode)}`;
 
   const ws = new WebSocket(wsUrl);
   state.ws = ws;
@@ -485,6 +496,9 @@ function startCallSession(customRoom = "") {
     const msg = JSON.parse(event.data);
     if (msg.type === "room-state") {
       state.selfId = msg.selfId;
+      state.roomType = msg.roomType === "group" ? "group" : "1on1";
+      state.maxPeers = Number(msg.maxPeers || (state.roomType === "group" ? 6 : 2));
+      $("activeRoomLabel").textContent = state.roomType === "group" ? "Group Family Call" : "1-on-1 Call";
       for (const peer of msg.peers) {
         const pc = createPeerConnection(peer.id, true);
         state.peers.set(peer.id, { meta: peer, pc, stream: null });
@@ -696,14 +710,27 @@ async function togglePttRecording() {
     lowpass.type = "lowpass";
     lowpass.frequency.value = 4000;
 
+    const compressor = vadCtx.createDynamicsCompressor();
+    compressor.threshold.value = -24;
+    compressor.knee.value = 18;
+    compressor.ratio.value = 4;
+    compressor.attack.value = 0.005;
+    compressor.release.value = 0.15;
+
     const dest = vadCtx.createMediaStreamDestination();
     const analyser = vadCtx.createAnalyser();
     analyser.fftSize = 1024;
 
     src.connect(highpass);
     highpass.connect(lowpass);
-    lowpass.connect(analyser);
-    lowpass.connect(dest);
+    if (state.audioEnhance) {
+      lowpass.connect(compressor);
+      compressor.connect(analyser);
+      compressor.connect(dest);
+    } else {
+      lowpass.connect(analyser);
+      lowpass.connect(dest);
+    }
 
     const buf = new Uint8Array(analyser.fftSize);
     let voiceFrames = 0;
@@ -804,6 +831,7 @@ function endCall() {
   state.localStream?.getTracks().forEach((t) => t.stop());
   state.localStream = null;
   state.videoEnabled = false;
+  $("effectsPopover")?.classList.add("hidden");
   document.body.classList.remove("in-meeting");
   history.pushState({}, "", "/");
   $("callRoom").classList.add("hidden");
@@ -840,7 +868,10 @@ async function init() {
         const joinBtn = $("inviteJoinForm").querySelector('button[type="submit"]');
         if (info.full) {
           $("inviteRoomHeading").textContent = "Call is Full";
-          $("inviteRoomSub").textContent = "Two people are already in this 1-on-1 call. Wait until someone leaves.";
+          $("inviteRoomSub").textContent =
+            info.roomType === "group"
+              ? "This group call has reached its 6-person limit."
+              : "Two people are already in this 1-on-1 call. Wait until someone leaves.";
           $("invitePasscodeWrap").classList.add("hidden");
           if (joinBtn) joinBtn.disabled = true;
         } else if (info.active && info.hostName) {
@@ -985,6 +1016,26 @@ async function init() {
 
   $("toggleChatBtn").addEventListener("click", () => $("textChatDrawer").classList.toggle("hidden"));
   $("closeChatDrawer").addEventListener("click", () => $("textChatDrawer").classList.add("hidden"));
+
+  $("toggleEffectsBtn")?.addEventListener("click", () => {
+    $("effectsPopover")?.classList.toggle("hidden");
+  });
+
+  $("bgPresetPills")?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".effect-pill");
+    if (!btn) return;
+    state.videoBg = btn.dataset.bg || "off";
+    $("bgPresetPills").querySelectorAll(".effect-pill").forEach((el) => {
+      el.classList.toggle("active", el === btn);
+    });
+    renderVideoGrid();
+    showToast(`Video background: ${btn.textContent}`);
+  });
+
+  $("audioEnhanceToggle")?.addEventListener("change", (e) => {
+    state.audioEnhance = e.target.checked;
+    showToast(state.audioEnhance ? "Studio Voice Clarity enabled." : "Studio Voice Clarity off.");
+  });
 
   $("inCallTextForm").addEventListener("submit", (e) => {
     e.preventDefault();

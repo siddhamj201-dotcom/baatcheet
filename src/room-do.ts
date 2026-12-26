@@ -23,6 +23,11 @@ export class CallRoom extends DurableObject {
   private sessions = new Map<string, ClientSession>();
   private roomPasscode = "";
   private hostName = "";
+  private roomType: "1on1" | "group" = "1on1";
+
+  private get maxPeers(): number {
+    return this.roomType === "group" ? 6 : 2;
+  }
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -31,9 +36,11 @@ export class CallRoom extends DurableObject {
       return new Response(
         JSON.stringify({
           active: this.sessions.size > 0,
-          full: this.sessions.size >= 2,
+          full: this.sessions.size >= this.maxPeers,
           hostName: this.hostName,
           hasPasscode: Boolean(this.roomPasscode),
+          roomType: this.roomType,
+          maxPeers: this.maxPeers,
         }),
         { headers: { "Content-Type": "application/json" } }
       );
@@ -75,16 +82,21 @@ export class CallRoom extends DurableObject {
     const outputLang = url.searchParams.get("outputLang") || "hi-IN";
     const videoEnabled = url.searchParams.get("video") !== "false";
     const passcode = (url.searchParams.get("passcode") || "").trim();
+    const requestedType = url.searchParams.get("roomType") === "group" ? "group" : "1on1";
 
     if (this.sessions.size === 0) {
       this.roomPasscode = passcode;
       this.hostName = name;
+      this.roomType = requestedType;
     } else if (this.roomPasscode && passcode !== this.roomPasscode) {
       return new Response("Incorrect room passcode", { status: 403 });
     }
 
-    if (this.sessions.size >= 2) {
-      return new Response("Room is full (1-on-1 call)", { status: 429 });
+    if (this.sessions.size >= this.maxPeers) {
+      return new Response(
+        this.roomType === "group" ? "Group room is full (max 6)" : "Room is full (1-on-1 call)",
+        { status: 429 }
+      );
     }
 
     const pair = new WebSocketPair();
@@ -108,6 +120,8 @@ export class CallRoom extends DurableObject {
     this.send(server, {
       type: "room-state",
       selfId: id,
+      roomType: this.roomType,
+      maxPeers: this.maxPeers,
       peers: existingPeers,
     });
 
@@ -124,6 +138,7 @@ export class CallRoom extends DurableObject {
         if (this.sessions.size === 0) {
           this.roomPasscode = "";
           this.hostName = "";
+          this.roomType = "1on1";
         }
       }
     };

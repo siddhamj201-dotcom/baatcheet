@@ -234,7 +234,7 @@ body {
 }
 
 .profile-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: end;
   gap: 16px;
   margin-bottom: 0;
@@ -658,6 +658,16 @@ textarea:focus {
   gap: 16px;
 }
 
+.video-grid.group-grid {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 310px));
+  gap: 12px;
+}
+
+.video-grid.group-grid .video-tile {
+  max-width: 310px;
+  max-height: 26dvh;
+}
+
 .video-tile {
   position: relative;
   background: #1B1C4B;
@@ -676,6 +686,22 @@ textarea:focus {
 .video-tile.bg-blur video {
   filter: blur(2px) contrast(1.04);
   transform: scale(1.03);
+}
+
+.video-tile.bg-warm::after,
+.video-tile.bg-indigo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.video-tile.bg-warm::after {
+  background: radial-gradient(circle at 50% 45%, transparent 38%, rgba(233, 108, 47, 0.34) 100%);
+}
+
+.video-tile.bg-indigo::after {
+  background: radial-gradient(circle at 50% 45%, transparent 36%, rgba(27, 28, 75, 0.48) 100%);
 }
 
 .video-tile.bg-dim video {
@@ -819,6 +845,67 @@ textarea:focus {
   padding: 6px 12px;
   border-radius: 10px;
   font-size: 13px;
+}
+
+/* EFFECTS POPOVER */
+.effects-popover {
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-self: center;
+  max-width: 520px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.effects-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.effects-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mute);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.effects-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.effect-pill {
+  border: 1.5px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.effect-pill.active {
+  background: var(--ink);
+  color: #FFFFFF;
+  border-color: var(--ink);
+}
+
+.effects-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
 }
 
 /* CONTROL DOCK */
