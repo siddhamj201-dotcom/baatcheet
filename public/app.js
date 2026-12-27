@@ -989,6 +989,64 @@ async function init() {
     $("inviteName").value = prefs.name;
   }
 
+  // Load public config & render Google Sign-In button if GOOGLE_CLIENT_ID is configured
+  fetch("/api/config")
+    .then((r) => r.json())
+    .then((cfg) => {
+      if (!cfg?.googleClientId) return;
+      const tryRender = () => {
+        const slot = $("googleSignInSlot");
+        if (!slot || !window.google?.accounts?.id) return false;
+        window.google.accounts.id.initialize({
+          client_id: cfg.googleClientId,
+          callback: async (resp) => {
+            if (!resp?.credential) return;
+            try {
+              const r = await fetch("/api/auth/google", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  credential: resp.credential,
+                  name: $("joinName")?.value.trim() || state.selfName || "",
+                  outputLang: $("joinOutputLang")?.value || state.outputLang || "hi-IN",
+                }),
+              });
+              const data = await r.json();
+              if (!r.ok || !data.number) {
+                showToast(data.error || "Google sign-in failed.");
+                return;
+              }
+              state.myNumber = data.number;
+              state.myUsername = data.username || "";
+              state.authToken = data.token || "";
+              if (data.name && !$("joinName").value.trim()) $("joinName").value = data.name;
+              savePrefs({ myNumber: state.myNumber, myUsername: state.myUsername, authToken: state.authToken, name: data.name || state.selfName });
+              updateAccountUi();
+              showToast(`Signed in! Your unique BaatCheet ID: ${state.myNumber}`);
+            } catch {
+              showToast("Google sign-in failed.");
+            }
+          },
+        });
+        slot.innerHTML = "";
+        window.google.accounts.id.renderButton(slot, {
+          theme: "outline",
+          size: "large",
+          width: 320,
+          text: "signin_with",
+        });
+        slot.style.marginBottom = "10px";
+        return true;
+      };
+      if (!tryRender()) {
+        const t = setInterval(() => {
+          if (tryRender()) clearInterval(t);
+        }, 400);
+        setTimeout(() => clearInterval(t), 10000);
+      }
+    })
+    .catch(() => {});
+
   populateSelect($("joinOutputLang"), LANGUAGES, defOut);
   populateSelect($("inviteOutputLang"), LANGUAGES, defOut);
   populateSelect($("liveOutputLang"), LANGUAGES, defOut);
