@@ -38,15 +38,22 @@
       <div id="callLobby" class="lobby-wrap">
         <div class="lobby-hero">
           <h1 data-i18n="heroTitle">Speak your heart.<br />Hear each other in your own language.</h1>
+          <p class="lede">BaatCheet is a family language bridge, not a chatbot: speak naturally, mix Indian languages, and let each person hear the other in the language they choose.</p>
+        </div>
+
+        <div class="family-value-strip" aria-label="What makes BaatCheet different">
+          <div><strong>Made for elders</strong><span>One shared link, large native-script subtitles, no setup maze.</span></div>
+          <div><strong>Natural conversations</strong><span>Live voice translation handles Hindi, Punjabi, Tamil, and code-mixed speech.</span></div>
+          <div><strong>Private by design</strong><span>Guests call freely; permanent identity is created only with Google sign-in.</span></div>
         </div>
 
         <div class="card profile-strip">
           <div class="form-grid profile-grid">
-            <label class="field">
+            <label class="field profile-managed">
               <span data-i18n="yourName">Your Name</span>
               <input id="joinName" type="text" placeholder="e.g., Aarav" required maxlength="36" />
             </label>
-            <label class="field">
+            <label class="field profile-managed">
               <span data-i18n="prefLang">App &amp; Output Language</span>
               <select id="joinOutputLang"></select>
             </label>
@@ -235,14 +242,20 @@
       <div class="confirm-summary" id="myIdSummary">
         <div><strong>8-Digit Number:</strong> <span id="myNumberDisplay">Generating...</span></div>
         <div><strong>Username:</strong> <span id="myUsernameDisplay">Not set</span></div>
-        <div class="muted-note">Your email is never shared with other callers.</div>
+        <div class="muted-note">Your email is never shared with other callers. Guest callers can join without an ID; only Google sign-in creates a permanent number.</div>
       </div>
-      <form id="usernameForm" class="chat-compose" style="margin-bottom:14px">
+      <form id="profileForm" class="profile-settings hidden">
+        <h3>Profile settings</h3>
+        <label class="field"><span>Your name</span><input id="profileNameInput" type="text" maxlength="36" /></label>
+        <label class="field"><span>Preferred language</span><select id="profileLangSelect"></select></label>
+        <button type="submit" class="btn btn-outline">Save profile</button>
+      </form>
+      <form id="usernameForm" class="chat-compose hidden" style="margin-bottom:14px">
         <input id="usernameInput" type="text" placeholder="Claim @username (3-20 chars)" maxlength="20" />
-        <button type="submit" class="btn btn-primary">Save</button>
+        <button type="submit" id="usernameSaveBtn" class="btn btn-primary">Claim</button>
       </form>
       <div id="googleSignInSlot"></div>
-      <button type="button" id="getMyIdBtn" class="btn btn-outline" style="width:100%">Generate / Refresh My 8-Digit Number</button>
+      <button type="button" id="getMyIdBtn" class="btn btn-outline" style="width:100%">Sign in to create my permanent number</button>
     </div>
   </div>
 

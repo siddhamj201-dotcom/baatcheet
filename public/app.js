@@ -204,11 +204,13 @@ const state = {
   myNumber: "",
   myUsername: "",
   authToken: "",
+  authProvider: "",
   callStartedAt: 0,
   callUsedVideo: false,
   callMaxPeers: 1,
   callPeerName: "",
   callPeerNumber: "",
+  pendingPeer: null,
 };
 
 const HISTORY_KEY = "baatcheet_history_v1";
@@ -237,28 +239,38 @@ function formatDuration(sec) {
   const s = Math.max(0, Math.round(sec));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
+function formatCallTime(timestamp) {
+  if (!timestamp) return "Unknown time";
+  try {
+    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(timestamp));
+  } catch {
+    return new Date(timestamp).toLocaleString();
+  }
+}
 function updateAccountUi() {
+  const signedIn = state.authProvider === "google" && Boolean(state.authToken);
   const btn = $("openAccountBtn");
   if (btn) btn.textContent = state.myUsername ? `@${state.myUsername}` : (state.myNumber || "My ID");
   if ($("myNumberDisplay")) $("myNumberDisplay").textContent = state.myNumber || "Not generated yet";
   if ($("myUsernameDisplay")) $("myUsernameDisplay").textContent = state.myUsername ? `@${state.myUsername}` : "Not set";
-  if ($("usernameInput") && state.myUsername) $("usernameInput").value = state.myUsername;
+  if ($("usernameInput")) {
+    if (state.myUsername) $("usernameInput").value = state.myUsername;
+    $("usernameInput").disabled = Boolean(state.myUsername);
+  }
+  if ($("usernameSaveBtn")) {
+    $("usernameSaveBtn").disabled = Boolean(state.myUsername);
+    $("usernameSaveBtn").textContent = state.myUsername ? "Locked" : "Claim";
+  }
+  $("profileForm")?.classList.toggle("hidden", !signedIn);
+  document.querySelectorAll(".profile-managed").forEach((el) => el.classList.toggle("hidden", signedIn));
+  if ($("profileNameInput") && signedIn) $("profileNameInput").value = loadPrefs().name || $("joinName")?.value || "";
+  if ($("profileLangSelect") && signedIn) $("profileLangSelect").value = loadPrefs().outputLang || $("joinOutputLang")?.value || "hi-IN";
+  $("usernameForm")?.classList.toggle("hidden", !signedIn);
+  $("getMyIdBtn")?.classList.toggle("hidden", signedIn);
 }
 async function ensureMyId() {
-  const name = $("joinName")?.value.trim() || state.selfName || "Family Member";
-  const outputLang = $("joinOutputLang")?.value || state.outputLang || "hi-IN";
-  const res = await fetch("/api/directory/register-guest", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ clientKey: getDeviceKey(), name, outputLang }),
-  }).then((r) => r.json());
-  if (res.number) {
-    state.myNumber = res.number;
-    state.myUsername = res.username || "";
-    state.authToken = res.token || "";
-    savePrefs({ myNumber: state.myNumber, myUsername: state.myUsername, authToken: state.authToken });
-    updateAccountUi();
-  }
+  showToast("Sign in with Google to create your permanent BaatCheet number.");
+  return false;
 }
 function renderHistoryList() {
   const list = $("historyList");
@@ -272,7 +284,7 @@ function renderHistoryList() {
     <div class="history-item">
       <div>
         <strong>${escapeHtml(h.name || "Family Call")}</strong>
-        <div class="muted-note">${escapeHtml(h.number || "Guest")} · ${h.callType} · ${h.people} ${h.people === 1 ? "person" : "people"} · ${formatDuration(h.durationSec)}</div>
+        <div class="muted-note">${escapeHtml(h.number || "Guest")} · ${h.callType} · ${h.people} ${h.people === 1 ? "person" : "people"} · ${formatDuration(h.durationSec)} · ${escapeHtml(formatCallTime(h.at))}</div>
       </div>
       <button type="button" class="btn btn-outline btn-sm" data-recall="${escapeHtml(h.roomCode)}">Call</button>
     </div>
@@ -292,7 +304,7 @@ function renderContactsList() {
         <strong>${escapeHtml(c.name || c.username || c.number)}</strong>
         <div class="muted-note">${c.username ? `@${escapeHtml(c.username)} · ` : ""}${escapeHtml(c.number || "")}</div>
       </div>
-      <button type="button" class="btn btn-primary btn-sm" data-dial="${escapeHtml(c.number || "")}">Call</button>
+          <button type="button" class="btn btn-primary btn-sm" data-dial="${escapeHtml(c.number || "")}" data-peer='${escapeHtml(JSON.stringify(c))}'>Call</button>
     </div>
   `).join("");
 }
@@ -493,11 +505,16 @@ function buildVideoTile({ id, name, outputLang, stream, muted, videoEnabled, mic
 
 function createPeerConnection(peerId, initiator) {
   const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  // Keep a negotiated video slot available when the camera starts off.
+  const videoTransceiver = pc.addTransceiver("video", { direction: "sendrecv" });
 
   if (state.localStream) {
     for (const track of state.localStream.getTracks()) {
       pc.addTrack(track, state.localStream);
     }
+  }
+  if (!state.localStream?.getVideoTracks().length) {
+    videoTransceiver.sender.replaceTrack(null).catch(() => {});
   }
 
   pc.onicecandidate = (e) => {
@@ -564,7 +581,7 @@ function requestStartConfirmation() {
   $("confirmJoinTitle").textContent = roomType === "group" ? "Start Group Call?" : "Start 1-on-1 Call?";
   $("confirmSummary").innerHTML = `
     <div><strong>Name:</strong> ${escapeHtml(name)}</div>
-    <div><strong>Call Type:</strong> ${roomType === "group" ? "Group / Family (up to 6)" : "1-on-1 Call"}</div>
+    <div><strong>Call Type:</strong> ${roomType === "group" ? "Group / Family voice call (up to 6)" : "1-on-1 voice call"}</div>
     <div><strong>Passcode:</strong> ${hasPass ? "Protected" : "Open"}</div>
     <div><strong>Language:</strong> ${langName(outLang)}</div>
     <div><strong>Mic:</strong> On · <strong>Camera:</strong> Off</div>
@@ -572,7 +589,7 @@ function requestStartConfirmation() {
   $("confirmJoinModal").classList.remove("hidden");
 }
 
-function startCallSession(customRoom = "") {
+function startCallSession(customRoom = "", peer = null) {
   const name = $("joinName").value.trim();
   if (!name) {
     showToast("Please enter your name first.");
@@ -590,8 +607,9 @@ function startCallSession(customRoom = "") {
   state.callStartedAt = Date.now();
   state.callUsedVideo = false;
   state.callMaxPeers = 1;
-  state.callPeerName = "";
-  state.callPeerNumber = "";
+  state.callPeerName = peer?.name || state.pendingPeer?.name || "";
+  state.callPeerNumber = peer?.number || state.pendingPeer?.number || "";
+  state.pendingPeer = null;
   savePrefs({ name: state.selfName, outputLang: state.outputLang });
   applyAppLanguage(state.outputLang);
 
@@ -980,8 +998,9 @@ function endCall() {
 async function init() {
   const prefs = loadPrefs();
   const defOut = prefs.outputLang || "hi-IN";
-  state.myNumber = prefs.myNumber || "";
-  state.myUsername = prefs.myUsername || "";
+  state.authProvider = prefs.authProvider === "google" ? "google" : "";
+  state.myNumber = state.authProvider ? (prefs.myNumber || "") : "";
+  state.myUsername = state.authProvider ? (prefs.myUsername || "") : "";
   state.authToken = prefs.authToken || "";
   updateAccountUi();
   if (prefs.name) {
@@ -1019,8 +1038,9 @@ async function init() {
               state.myNumber = data.number;
               state.myUsername = data.username || "";
               state.authToken = data.token || "";
+              state.authProvider = "google";
               if (data.name && !$("joinName").value.trim()) $("joinName").value = data.name;
-              savePrefs({ myNumber: state.myNumber, myUsername: state.myUsername, authToken: state.authToken, name: data.name || state.selfName });
+              savePrefs({ myNumber: state.myNumber, myUsername: state.myUsername, authToken: state.authToken, authProvider: "google", name: data.name || state.selfName });
               updateAccountUi();
               showToast(`Signed in! Your unique BaatCheet ID: ${state.myNumber}`);
             } catch {
@@ -1050,7 +1070,9 @@ async function init() {
   populateSelect($("joinOutputLang"), LANGUAGES, defOut);
   populateSelect($("inviteOutputLang"), LANGUAGES, defOut);
   populateSelect($("liveOutputLang"), LANGUAGES, defOut);
+  populateSelect($("profileLangSelect"), LANGUAGES, defOut);
   applyAppLanguage(defOut);
+  updateAccountUi();
 
   const params = new URLSearchParams(location.search);
   const pathCode = location.pathname.replace(/^\/+|\/+$/g, "");
@@ -1190,7 +1212,7 @@ async function init() {
         if (!state.localStream) state.localStream = new MediaStream();
         state.localStream.addTrack(vidTrack);
         for (const entry of state.peers.values()) {
-          const sender = entry.pc.getSenders().find((s) => s.track?.kind === "video");
+          const sender = entry.pc.getTransceivers().find((t) => t.receiver.track?.kind === "video")?.sender;
           if (sender) await sender.replaceTrack(vidTrack);
           else entry.pc.addTrack(vidTrack, state.localStream);
         }
@@ -1213,7 +1235,7 @@ async function init() {
     }
     state.videoEnabled = false;
     for (const entry of state.peers.values()) {
-      const sender = entry.pc.getSenders().find((s) => s.track?.kind === "video");
+      const sender = entry.pc.getTransceivers().find((t) => t.receiver.track?.kind === "video")?.sender;
       if (sender) await sender.replaceTrack(null).catch(() => {});
     }
     state.localStream?.getVideoTracks().forEach((t) => {
@@ -1238,16 +1260,19 @@ async function init() {
   // Account & 8-digit number modal
   $("openAccountBtn")?.addEventListener("click", () => {
     $("accountModal")?.classList.remove("hidden");
-    if (!state.myNumber) ensureMyId().catch(() => {});
   });
   $("closeAccountModal")?.addEventListener("click", () => $("accountModal")?.classList.add("hidden"));
   $("getMyIdBtn")?.addEventListener("click", () => {
-    ensureMyId().then(() => showToast(`Your BaatCheet ID: ${state.myNumber}`)).catch(() => showToast("Could not generate ID."));
+    if (state.myNumber) showToast(`Your BaatCheet ID: ${state.myNumber}`);
+    else showToast("Sign in with Google to create your permanent BaatCheet number.");
   });
   $("usernameForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!state.authToken || !state.myNumber) {
+      showToast("Sign in with Google before claiming an @username.");
+      return;
+    }
     const u = $("usernameInput").value.trim().toLowerCase().replace(/^@/, "");
-    if (!state.authToken) await ensureMyId();
     const r = await fetch("/api/directory/username", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1259,6 +1284,19 @@ async function init() {
     savePrefs({ myUsername: state.myUsername });
     updateAccountUi();
     showToast(`Saved @${state.myUsername}`);
+  });
+  $("profileForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (state.authProvider !== "google") return;
+    const name = $("profileNameInput")?.value.trim() || "Family Member";
+    const lang = $("profileLangSelect")?.value || "hi-IN";
+    $("joinName").value = name;
+    $("joinOutputLang").value = lang;
+    state.outputLang = lang;
+    savePrefs({ name, outputLang: lang });
+    applyAppLanguage(lang);
+    updateAccountUi();
+    showToast("Profile saved.");
   });
 
   // Search / Dial bar
@@ -1280,7 +1318,7 @@ async function init() {
         </div>
         <div style="display:flex;gap:6px">
           <button type="button" class="btn btn-outline btn-sm" data-save-contact='${escapeHtml(JSON.stringify(u))}'>Save</button>
-          <button type="button" class="btn btn-primary btn-sm" data-dial="${escapeHtml(u.number)}">Call</button>
+          <button type="button" class="btn btn-primary btn-sm" data-dial="${escapeHtml(u.number)}" data-peer='${escapeHtml(JSON.stringify(u))}'>Call</button>
         </div>
       </div>
     `).join("");
@@ -1299,8 +1337,8 @@ async function init() {
     }
     const dialBtn = e.target.closest("[data-dial]");
     if (dialBtn) {
-      state.callPeerNumber = dialBtn.dataset.dial;
-      startCallSession(`num-${dialBtn.dataset.dial.replace(/\D/g, "")}`);
+      const peer = JSON.parse(dialBtn.dataset.peer || "{}");
+      startCallSession(`num-${dialBtn.dataset.dial.replace(/\D/g, "")}`, peer);
     }
   });
 
@@ -1329,9 +1367,17 @@ async function init() {
   });
   $("historyModal")?.addEventListener("click", (e) => {
     const recall = e.target.closest("[data-recall]");
-    if (recall) { $("historyModal").classList.add("hidden"); startCallSession(recall.dataset.recall); }
+    if (recall) {
+      $("historyModal").classList.add("hidden");
+      const historyItem = loadJson(HISTORY_KEY, []).find((item) => item.roomCode === recall.dataset.recall);
+      startCallSession(recall.dataset.recall, historyItem || null);
+    }
     const dial = e.target.closest("[data-dial]");
-    if (dial) { $("historyModal").classList.add("hidden"); startCallSession(`num-${dial.dataset.dial.replace(/\D/g, "")}`); }
+    if (dial) {
+      $("historyModal").classList.add("hidden");
+      const peer = JSON.parse(dial.dataset.peer || "{}");
+      startCallSession(`num-${dial.dataset.dial.replace(/\D/g, "")}`, peer);
+    }
   });
 
   $("toggleChatBtn").addEventListener("click", () => $("textChatDrawer").classList.toggle("hidden"));

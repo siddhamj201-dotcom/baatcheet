@@ -1,53 +1,70 @@
-# BaatCheet — Live 1-on-1 Translated Calling
+# BaatCheet — Live Family Language Bridge
 
-> **Live App:** https://baatcheet.siddhamjain.xyz  
-> **Hackathon Track:** Call Family More *(Resolution 06 — Sarvam Year-End Hackathon, Dec 25–30, 2026)*  
+> **Live app:** https://baatcheet.siddhamjain.xyz
+> **Hackathon track:** Resolution 06 — Call Family More
 > **Built by:** [Siddham Jain](https://github.com/siddhamj201-dotcom)
 
-**BaatCheet** removes language barriers on **1-on-1 family calls**. Each person joins with a shareable link, selects their **App & Output Language**, and speaks naturally—even mixing languages like Hindi + Punjabi—while **Sarvam AI** converts everything into the other caller's single preferred language in real time.
+BaatCheet helps families stay close when they do not share a fluent language. Each person joins with a simple link, chooses the language they want to hear, and speaks naturally. Sarvam converts the conversation into the other caller's preferred language in real time, including code-mixed Indian speech.
 
----
+## What makes it different
 
-## Sarvam AI Stack
+- **Family-first, elder-friendly:** One shared link, large native-script subtitles, camera off by default, and an Elder Mode with only the essential controls.
+- **A live voice bridge, not a chatbot:** People speak to each other naturally while Sarvam handles transcription, translation, and voice playback in the background.
+- **Privacy-first identity:** Guests can call without an account. Permanent BaatCheet numbers and locked `@usernames` require verified Google sign-in; Gmail addresses are never shown publicly.
+- **Family continuity:** Searchable BaatCheet contacts, saved contacts, call history, callback, and per-person output language preferences keep the relationship easy to maintain.
 
-| Product | Model | Role in VaaniSetu |
-| :--- | :--- | :--- |
-| **Speech-to-Text** | `saaras:v4` | Auto-detects spoken Indian languages & code-mixed speech |
-| **Translation** | `mayura:v1` & `sarvam-translate:v1` | Translates across **23 languages** (22 scheduled Indian languages + English) |
-| **Reasoning & Tone** | `sarvam-105b` | Culturally natural phrasing without altering user intent |
-| **Text-to-Speech** | `bulbul:v4-flash` & `bulbul:v3` | Natural regional voice playback |
+## Sarvam products used
 
----
+| Sarvam product | Model or endpoint | How BaatCheet uses it |
+| --- | --- | --- |
+| Saaras Speech-to-Text | `saaras:v4` | Transcribes short voice utterances and detects Indian-language/code-mixed speech. |
+| Mayura / Sarvam Translate | `mayura:v1`, `sarvam-translate:v1` | Translates each utterance into the listener's selected output language. |
+| Sarvam 105B | `/v1/chat/completions` | Adds respectful family tone and optional idiom notes; also powers post-call summaries. |
+| Bulbul Text-to-Speech | `bulbul:v4-flash` | Speaks translated text back in a regional voice. |
 
-## Key Features
+The live Worker is connected to Sarvam when `SARVAM_API_KEY` is configured. `/api/health` reports `mode: live`; without the key, the app falls back to Dry-Run mode for demos.
 
-- **1-on-1 Live Translated Calls:** WebRTC peer connection coordinated via **Cloudflare Workers + Durable Objects** (`CallRoom`) with optional room passcodes.
-- **Independent Output Language:** Each caller chooses the single language they want to hear and read in.
-- **Privacy-First Hardware Controls:** Both **Mic** and **Camera** start **Off** by default and fully release hardware tracks (`track.stop()`) when turned off.
-- **1-Tap Elder Mode (`?mode=elder`):** Hides extra controls and shows only the call tiles, large native-script subtitles, and `Mic: Off / On`.
-- **In-Call Text-to-Voice Chat:** Type a message to translate and speak it aloud to the other caller.
+## Current features
 
----
+- 1-on-1 and group family calls through WebRTC, coordinated by Cloudflare Workers and the `CallRoom` Durable Object.
+- Independent output language for each caller.
+- Live translated voice, native-script subtitles, and in-call text-to-voice chat.
+- Guest calling with no login.
+- Google sign-in with a permanent BaatCheet number and immutable `@username`.
+- Username/number search, saved contacts, call history, callback, and call type/duration/participant tracking.
+- Camera confirmation gate and hardware release when mic/camera are turned off.
+- Elder Mode via `?mode=elder`.
 
-## Local Development & Deployment
+## Local development and deployment
 
-1. **Install dependencies:**
+1. Install dependencies:
+
    ```bash
    npm install
    ```
-2. **Configure local secrets:**
-   Copy `.dev.vars.example` to `.dev.vars` and set `SARVAM_API_KEY`.
-3. **Run locally:**
+
+2. Create `.dev.vars` from `.dev.vars.example` and set `SARVAM_API_KEY`.
+
+3. Run locally:
+
    ```bash
    npx wrangler dev
    ```
-4. **Deploy to Cloudflare Workers:**
+
+4. Deploy:
+
    ```bash
    npx wrangler secret put SARVAM_API_KEY
    npx wrangler deploy
    ```
 
----
+## Repository layout
+
+- `public/` — browser UI, call controls, translation playback, and styling.
+- `src/worker.ts` — Cloudflare Worker API routes and Sarvam integrations.
+- `src/room-do.ts` — Durable Object signaling, room state, directory, and credit ledger.
+- `wrangler.jsonc` — Worker, static assets, and Durable Object configuration.
 
 ## License
+
 © 2026 Siddham Jain. All rights reserved. Source code is published for hackathon judging and verification only; unauthorized copying, redistribution, or commercial use is not permitted.

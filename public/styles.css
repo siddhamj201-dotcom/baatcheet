@@ -476,6 +476,49 @@ body {
   line-height: 1.65;
 }
 
+.family-value-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: -14px auto 20px;
+  max-width: 860px;
+}
+
+.family-value-strip > div {
+  min-height: 86px;
+  padding: 14px 15px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.family-value-strip strong,
+.family-value-strip span {
+  display: block;
+}
+
+.family-value-strip strong {
+  color: var(--ink);
+  font-size: 14px;
+  margin-bottom: 5px;
+}
+
+.family-value-strip span {
+  color: var(--mute);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+@media (max-width: 720px) {
+  .family-value-strip {
+    grid-template-columns: 1fr;
+    margin-top: -18px;
+  }
+  .family-value-strip > div {
+    min-height: auto;
+  }
+}
+
 .lobby-card,
 .studio-card {
   padding: 32px;
@@ -1006,6 +1049,21 @@ textarea:focus {
 .muted-note {
   font-size: 12px;
   color: var(--mute);
+}
+
+.profile-settings {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.profile-settings h3 {
+  margin: 0 0 2px;
+  font-size: 15px;
 }
 
 /* EFFECTS POPOVER */

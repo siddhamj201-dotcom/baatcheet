@@ -62,10 +62,11 @@ export class CallRoom extends DurableObject {
         emailHash?: string;
         name?: string;
         outputLang?: string;
+        authType?: string;
       };
       const emailHash = String(body.emailHash || "").trim();
       if (!emailHash) return new Response(JSON.stringify({ error: "Missing identity" }), { status: 400 });
-      type DirEntry = { number: string; username: string; name: string; outputLang: string };
+      type DirEntry = { number: string; username: string; name: string; outputLang: string; authType?: string };
       const byHash = ((await this.ctx.storage.get<Record<string, DirEntry>>("dirByHash")) || {});
       let entry = byHash[emailHash];
       if (!entry) {
@@ -80,12 +81,14 @@ export class CallRoom extends DurableObject {
           username: "",
           name: String(body.name || "BaatCheet User").slice(0, 40),
           outputLang: String(body.outputLang || "hi-IN"),
+          authType: body.authType === "google" ? "google" : undefined,
         };
         byHash[emailHash] = entry;
         await this.ctx.storage.put("dirByHash", byHash);
       } else {
         if (body.name) entry.name = String(body.name).slice(0, 40);
         if (body.outputLang) entry.outputLang = String(body.outputLang);
+        if (body.authType === "google") entry.authType = "google";
         byHash[emailHash] = entry;
         await this.ctx.storage.put("dirByHash", byHash);
       }
@@ -99,10 +102,14 @@ export class CallRoom extends DurableObject {
       if (!emailHash || !/^[a-z0-9_]{3,20}$/.test(username)) {
         return new Response(JSON.stringify({ error: "Username must be 3-20 letters, numbers, or _" }), { status: 400 });
       }
-      type DirEntry = { number: string; username: string; name: string; outputLang: string };
+      type DirEntry = { number: string; username: string; name: string; outputLang: string; authType?: string };
       const byHash = ((await this.ctx.storage.get<Record<string, DirEntry>>("dirByHash")) || {});
       const entry = byHash[emailHash];
       if (!entry) return new Response(JSON.stringify({ error: "Account not found" }), { status: 404 });
+      if (entry.authType !== "google") return new Response(JSON.stringify({ error: "A Google sign-in is required to claim a username" }), { status: 403 });
+      if (entry.username && entry.username !== username) {
+        return new Response(JSON.stringify({ error: "Your @username is locked to this Google account and cannot be changed" }), { status: 409 });
+      }
       const taken = Object.entries(byHash).some(([h, e]) => h !== emailHash && e.username === username);
       if (taken) return new Response(JSON.stringify({ error: "Username already taken" }), { status: 409 });
       entry.username = username;
@@ -115,10 +122,11 @@ export class CallRoom extends DurableObject {
       const rawQ = String(url.searchParams.get("q") || "").trim().toLowerCase();
       const q = rawQ.replace(/^@/, "");
       const qDigits = q.replace(/\D/g, "");
-      type DirEntry = { number: string; username: string; name: string; outputLang: string };
+      type DirEntry = { number: string; username: string; name: string; outputLang: string; authType?: string };
       const byHash = ((await this.ctx.storage.get<Record<string, DirEntry>>("dirByHash")) || {});
       const results = Object.values(byHash)
         .filter((e) => {
+          if (e.authType !== "google") return false;
           if (!q) return false;
           if (qDigits.length >= 4 && e.number.replace(/\D/g, "").includes(qDigits)) return true;
           if (e.username && e.username.includes(q)) return true;

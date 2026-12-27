@@ -763,10 +763,13 @@ export default {
         if (url.pathname === "/api/auth/google") {
           const body = (await request.json().catch(() => ({}))) as { credential?: string; name?: string; outputLang?: string };
           if (!body.credential) return errorResponse("Missing Google credential", 400);
+          if (!env.GOOGLE_CLIENT_ID?.trim()) {
+            return errorResponse("Google sign-in is not configured. Continue as a guest or add GOOGLE_CLIENT_ID.", 503, "GOOGLE_NOT_CONFIGURED");
+          }
           const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(body.credential)}`);
           if (!verifyRes.ok) return errorResponse("Invalid Google sign-in token", 401);
           const info = (await verifyRes.json()) as { email?: string; name?: string; aud?: string; email_verified?: string };
-          if (!info.email || (env.GOOGLE_CLIENT_ID && info.aud !== env.GOOGLE_CLIENT_ID)) {
+          if (!info.email || info.email_verified !== "true" || info.aud !== env.GOOGLE_CLIENT_ID) {
             return errorResponse("Google token verification failed", 401);
           }
           const emailHash = await sha256Hex(info.email.toLowerCase());
@@ -779,6 +782,7 @@ export default {
               emailHash,
               name: body.name || info.name || "BaatCheet User",
               outputLang: body.outputLang || "hi-IN",
+              authType: "google",
             }),
           });
           const profile = (await regRes.json()) as Record<string, unknown>;
@@ -796,18 +800,7 @@ export default {
           return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/json" } });
         }
         if (url.pathname === "/api/directory/register-guest") {
-          const body = (await request.json().catch(() => ({}))) as { clientKey?: string; name?: string; outputLang?: string };
-          if (!body.clientKey) return errorResponse("Missing clientKey", 400);
-          const emailHash = await sha256Hex(`device:${body.clientKey}`);
-          const id = env.CALL_ROOM.idFromName("__global_directory__");
-          const stub = env.CALL_ROOM.get(id);
-          const regRes = await stub.fetch("https://dir/_dir/register", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ emailHash, name: body.name || "Family Member", outputLang: body.outputLang || "hi-IN" }),
-          });
-          const profile = (await regRes.json()) as Record<string, unknown>;
-          return jsonResponse({ ...profile, token: emailHash });
+          return errorResponse("A permanent BaatCheet number requires Google sign-in. Guests can still join calls without an ID.", 403, "GOOGLE_SIGNIN_REQUIRED");
         }
       }
     } catch (err) {
