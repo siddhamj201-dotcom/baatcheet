@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1920, height=1080" />
+    <script src="assets/gsap.min.js"></script>
+  <style>
+    @font-face { font-family: Figtree; src: url("assets/fonts/_Xms-HUzqDCFdgfMm4q9DaRvziissg.woff2") format("woff2"); font-weight: 300 900; font-style: normal; font-display: swap; }
+    :root { --ground:#FAF7F2; --ink:#1B1C4B; --muted:#5C5F7E; --line:#E6E0D4; --saffron:#E96C2F; --sage:#1E7B4C; --soft:#F2ECE1; }
+    * { box-sizing:border-box; }
+    html, body { margin:0; width:1920px; height:1080px; overflow:hidden; background:var(--ground); font-family:Figtree, Arial, sans-serif; color:var(--ink); }
+    body { background:radial-gradient(circle at 20% 15%, rgba(233,108,47,.12), rgba(250,247,242,0) 32%), var(--ground); }
+    #root { width:100%; height:100%; position:relative; overflow:hidden; }
+    .scene { position:absolute; inset:0; padding:88px 120px; opacity:0; z-index:1; display:flex; flex-direction:column; justify-content:center; }
+    .scene-inner { width:100%; height:100%; display:flex; flex-direction:column; justify-content:center; gap:30px; }
+    .eyebrow { font-size:22px; letter-spacing:.12em; text-transform:uppercase; font-weight:700; color:var(--saffron-dark); }
+    .headline { max-width:1480px; font-size:86px; line-height:1.03; letter-spacing:-.055em; font-weight:800; margin:0; }
+    .headline .accent { color:var(--saffron); }
+    .subhead { max-width:1000px; color:var(--muted); font-size:32px; line-height:1.35; margin:0; }
+    .brand { display:flex; align-items:center; gap:18px; font-weight:800; font-size:30px; }
+    .brand img { width:58px; height:58px; }
+    .brand small { display:block; color:var(--muted); font-size:17px; font-weight:500; margin-top:3px; }
+    .quote-grid { display:grid; grid-template-columns:1fr 90px 1fr; gap:24px; align-items:center; }
+    .quote-card, .ui-card, .pipeline-card, .history-card { background:#fff; border:2px solid var(--line); border-radius:24px; padding:30px 34px; box-shadow:0 18px 50px rgba(27,28,75,.08); }
+    .quote-label { color:var(--saffron-dark); font-weight:800; font-size:25px; margin-bottom:18px; }
+    .quote { font-size:37px; line-height:1.22; font-weight:700; }
+    .bridge { width:78px; height:78px; border-radius:50%; background:var(--ink); color:#fff; display:grid; place-items:center; font-size:34px; margin:auto; }
+    .pill-row { display:flex; gap:14px; flex-wrap:wrap; }
+    .pill { border:2px solid var(--line); background:var(--soft); border-radius:999px; padding:12px 20px; font-size:24px; font-weight:700; }
+    .pill.saffron { background:var(--saffron); border-color:var(--saffron); color:#fff; }
+    .two-col { display:grid; grid-template-columns:1.1fr .9fr; gap:42px; align-items:center; }
+    .ui-shot { width:100%; border-radius:25px; border:2px solid var(--line); box-shadow:0 20px 60px rgba(27,28,75,.12); }
+    .callout { padding:26px 30px; border-left:7px solid var(--saffron); background:#fff; border-radius:0 18px 18px 0; font-size:30px; line-height:1.25; font-weight:700; }
+    .profile-grid { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+    .profile-value { font-size:33px; font-weight:800; margin-top:8px; }
+    .profile-label { color:var(--muted); font-size:21px; font-weight:600; }
+    .locked { color:var(--sage); font-size:20px; font-weight:700; margin-top:12px; }
+    .history-stack { display:flex; flex-direction:column; gap:14px; }
+    .history-row { display:grid; grid-template-columns:1.2fr .8fr .8fr auto; gap:20px; align-items:center; padding:18px 20px; border:1px solid var(--line); border-radius:15px; background:#fff; font-size:22px; }
+    .history-row strong { font-size:25px; }
+    .history-row span { color:var(--muted); }
+    .camera-card { background:var(--ink); color:#fff; border-radius:25px; padding:30px; }
+    .camera-card p { margin:8px 0 0; color:#D7D9F4; font-size:25px; line-height:1.35; }
+    .pipeline { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; align-items:center; }
+    .pipeline-card { text-align:center; padding:28px 18px; }
+    .pipeline-card strong { display:block; font-size:32px; margin-bottom:8px; }
+    .pipeline-card span { color:var(--muted); font-size:20px; }
+    .arrow { color:var(--saffron); font-size:42px; font-weight:800; text-align:center; }
+    .sample { margin-top:24px; padding:22px 28px; border-radius:18px; background:var(--soft); font-size:31px; font-weight:700; }
+    .outro { align-items:center; text-align:center; }
+    .outro .scene-inner { align-items:center; }
+    .outro .headline { max-width:1100px; }
+    .url { color:var(--saffron-dark); font-weight:800; font-size:30px; }
+    #wipe { position:absolute; inset:0; background:var(--saffron); transform:scaleX(0); transform-origin:left center; z-index:20; pointer-events:none; }
+    #wipe::after { content:""; position:absolute; inset:0; background:var(--ink); transform:scaleX(.35); transform-origin:right center; opacity:.2; }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="38" data-width="1920" data-height="1080">
+    <audio id="reference-audio" src="assets/reference-audio.m4a" data-start="0" data-duration="38" data-track-index="0" data-volume="0.16"></audio>
+    <section id="scene1" class="scene" data-hold="true" style="opacity:1">
+      <div class="scene-inner">
+        <div class="brand"><img src="assets/logo.svg" alt="BaatCheet" /><div>BaatCheet<small>Live family language bridge</small></div></div>
+        <div class="eyebrow">Resolution 06 · Call Family More</div>
+        <h1 class="headline">Two hearts.<br><span class="accent">One language barrier.</span></h1>
+        <div class="quote-grid">
+          <div class="quote-card"><div class="quote-label">Dadi · Hindi + Punjabi</div><div class="quote">“बेटा, आज बहुत ठंड है… तुस्सी खाना खाया?”</div></div>
+          <div class="bridge">↔</div>
+          <div class="quote-card"><div class="quote-label">Aarav · English</div><div class="quote">“Dadi… I wish I understood every word.”</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="scene2" class="scene">
+      <div class="scene-inner two-col">
+        <div><div class="eyebrow">The simplest way to reconnect</div><h2 class="headline">One shared link.<br><span class="accent">No setup maze.</span></h2><p class="subhead">BaatCheet is built for the family member who should not have to learn another complicated app.</p><div class="pill-row"><span class="pill saffron">Voice first</span><span class="pill">Native-script subtitles</span><span class="pill">Elder Mode</span></div></div>
+        <img class="ui-shot" src="assets/lobby.png" alt="BaatCheet lobby" />
+      </div>
+    </section>
+
+    <section id="scene3" class="scene">
+      <div class="scene-inner">
+        <div class="eyebrow">Day 3 · Private family identity</div>
+        <h2 class="headline">Known by choice.<br><span class="accent">Never exposed.</span></h2>
+        <div class="profile-grid">
+          <div class="ui-card"><div class="profile-label">Permanent BaatCheet number</div><div class="profile-value">4829-1034</div><div class="locked">✓ Verified with Google · Gmail stays private</div></div>
+          <div class="ui-card"><div class="profile-label">Family handle</div><div class="profile-value">@dadi</div><div class="locked">🔒 Locked to this Google account</div></div>
+        </div>
+        <div class="callout">Guests still join instantly. Sign-in is only for a persistent family identity.</div>
+      </div>
+    </section>
+
+    <section id="scene4" class="scene">
+      <div class="scene-inner two-col">
+        <div><div class="eyebrow">Safety and continuity</div><h2 class="headline">Every call leaves<br><span class="accent">a gentle trail.</span></h2><div class="history-stack"><div class="history-row"><strong>Dadi</strong><span>Voice Call</span><span>04:18</span><span>↗ Call back</span></div><div class="history-row"><strong>Family home</strong><span>Video Call</span><span>12:42</span><span>↗ Call back</span></div></div></div>
+        <div class="camera-card"><div class="eyebrow" style="color:#FFB080">Camera gate</div><h3 style="font-size:44px;margin:16px 0 0">Camera: Off</h3><p>Turning it on always asks first. Only your video changes.</p><div class="pill-row" style="margin-top:26px"><span class="pill" style="background:#fff;color:#1B1C4B">Cancel</span><span class="pill saffron">Turn on camera</span></div></div>
+      </div>
+    </section>
+
+    <section id="scene5" class="scene">
+      <div class="scene-inner">
+        <div class="eyebrow">Sarvam under the hood</div>
+        <h2 class="headline">Four models.<br><span class="accent">One human conversation.</span></h2>
+        <div class="pipeline"><div class="pipeline-card"><strong>Saaras</strong><span>listens to Indian speech</span></div><div class="arrow">→</div><div class="pipeline-card"><strong>Mayura</strong><span>translates the meaning</span></div><div class="pipeline-card"><strong>105B</strong><span>keeps family tone natural</span></div></div>
+        <div class="pipeline"><div class="pipeline-card"><strong>Bulbul</strong><span>speaks it back naturally</span></div><div class="sample">“मैंने खाना खा लिया… और आपकी बहुत याद आ रही थी।”</div></div>
+      </div>
+    </section>
+
+    <section id="scene6" class="scene outro">
+      <div class="scene-inner"><img src="assets/logo.svg" alt="BaatCheet" style="width:110px;height:110px" /><div class="eyebrow">Call family more</div><h2 class="headline">Speak your heart.<br><span class="accent">Hear each other.</span></h2><p class="subhead">BaatCheet · live multilingual family calls</p><div class="url">baatcheet.siddhamjain.xyz</div></div>
+    </section>
+    <div id="wipe" aria-hidden="true"></div>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    const scenes = ["#scene1", "#scene2", "#scene3", "#scene4", "#scene5", "#scene6"];
+    const starts = [0, 5, 11, 18, 25, 32];
+    scenes.forEach((selector, index) => {
+      const start = starts[index];
+      tl.set(selector, { opacity: 1, zIndex: 2 + index }, start + 0.02);
+      tl.from(selector, { y: 34, opacity: 0, duration: 0.65, ease: index % 2 ? "power3.out" : "sine.out" }, start + 0.08);
+      if (index < scenes.length - 1) {
+        const transition = starts[index + 1] - 0.45;
+        tl.to("#wipe", { scaleX: 1, duration: 0.22, ease: "power3.in" }, transition);
+        tl.to("#wipe", { scaleX: 0, transformOrigin: "right center", duration: 0.34, ease: "power3.out" }, transition + 0.22);
+        tl.set("#wipe", { transformOrigin: "left center" }, transition + 0.58);
+      }
+    });
+    tl.to("#scene6 .headline, #scene6 .url", { opacity: 0, y: -18, duration: 0.45, ease: "power2.in" }, 37.25);
+    window.__timelines["main"] = tl;
+  </script>
+</body>
+</html>
