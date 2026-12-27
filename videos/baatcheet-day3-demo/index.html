@@ -11,7 +11,7 @@
     html, body { margin:0; width:1920px; height:1080px; overflow:hidden; background:var(--ground); font-family:Figtree, Arial, sans-serif; color:var(--ink); }
     body { background:radial-gradient(circle at 20% 15%, rgba(233,108,47,.12), rgba(250,247,242,0) 32%), var(--ground); }
     #root { width:100%; height:100%; position:relative; overflow:hidden; }
-    .scene { position:absolute; inset:0; padding:88px 120px; opacity:0; z-index:1; display:flex; flex-direction:column; justify-content:center; }
+    .scene { position:absolute; inset:0; padding:88px 120px; opacity:0; z-index:1; display:flex; flex-direction:column; justify-content:center; animation-duration:38s; animation-iteration-count:1; animation-fill-mode:both; }
     .scene-inner { width:100%; height:100%; display:flex; flex-direction:column; justify-content:center; gap:30px; }
     .eyebrow { font-size:22px; letter-spacing:.12em; text-transform:uppercase; font-weight:700; color:var(--saffron-dark); }
     .headline { max-width:1480px; font-size:86px; line-height:1.03; letter-spacing:-.055em; font-weight:800; margin:0; }
@@ -53,11 +53,29 @@
     .url { color:var(--saffron-dark); font-weight:800; font-size:30px; }
     #wipe { position:absolute; inset:0; background:var(--saffron); transform:scaleX(0); transform-origin:left center; z-index:20; pointer-events:none; }
     #wipe::after { content:""; position:absolute; inset:0; background:var(--ink); transform:scaleX(.35); transform-origin:right center; opacity:.2; }
+    #scene1 { animation-name: scene1; }
+    #scene2 { animation-name: scene2; }
+    #scene3 { animation-name: scene3; }
+    #scene4 { animation-name: scene4; }
+    #scene5 { animation-name: scene5; }
+    #scene6 { animation-name: scene6; }
+    @keyframes scene1 { 0%,1% { opacity:0; transform:translateY(32px) scale(.985); } 2%,12% { opacity:1; transform:none; } 13%,100% { opacity:0; transform:translateY(-18px) scale(1.015); } }
+    @keyframes scene2 { 0%,13% { opacity:0; transform:translateX(60px) scale(.985); } 14%,27% { opacity:1; transform:none; } 28%,100% { opacity:0; transform:translateX(-24px) scale(1.015); } }
+    @keyframes scene3 { 0%,28% { opacity:0; transform:translateY(40px) scale(.98); } 29%,46% { opacity:1; transform:none; } 47%,100% { opacity:0; transform:translateY(-20px) scale(1.02); } }
+    @keyframes scene4 { 0%,47% { opacity:0; transform:translateX(54px) scale(.985); } 48%,64% { opacity:1; transform:none; } 65%,100% { opacity:0; transform:translateX(-24px) scale(1.015); } }
+    @keyframes scene5 { 0%,65% { opacity:0; transform:translateY(38px) scale(.98); } 66%,83% { opacity:1; transform:none; } 84%,100% { opacity:0; transform:translateY(-18px) scale(1.02); } }
+    @keyframes scene6 { 0%,84% { opacity:0; transform:scale(.94); } 85%,97% { opacity:1; transform:scale(1); } 98%,100% { opacity:0; transform:scale(1.04); } }
+    #wipe { animation: wipe 38s 1 both; }
+    @keyframes wipe { 0%,12% { transform:scaleX(0); } 12.4% { transform:scaleX(1); } 13.2%,27% { transform:scaleX(0); } 27.4% { transform:scaleX(1); } 28.2%,46% { transform:scaleX(0); } 46.4% { transform:scaleX(1); } 47.2%,64% { transform:scaleX(0); } 64.4% { transform:scaleX(1); } 65.2%,83% { transform:scaleX(0); } 83.4% { transform:scaleX(1); } 84.2%,100% { transform:scaleX(0); } }
+    #narration { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); width:520px; z-index:30; accent-color:var(--saffron); }
+    #demo-video { position:fixed; inset:0; width:100vw; height:100vh; object-fit:contain; background:#FAF7F2; z-index:100; }
+    #root { display:none; }
   </style>
 </head>
 <body>
+  <video id="demo-video" controls autoplay playsinline preload="auto" src="renders/baatcheet-day3-demo-final.mp4"></video>
   <div id="root" data-composition-id="main" data-start="0" data-duration="38" data-width="1920" data-height="1080">
-    <audio id="reference-audio" src="assets/reference-audio.m4a" data-start="0" data-duration="38" data-track-index="0" data-volume="0.16"></audio>
+    <audio id="narration" controls preload="auto" src="assets/sarvam-narration.wav" data-start="0" data-duration="37.58" data-track-index="0"></audio>
     <section id="scene1" class="scene" data-hold="true" style="opacity:1">
       <div class="scene-inner">
         <div class="brand"><img src="assets/logo.svg" alt="BaatCheet" /><div>BaatCheet<small>Live family language bridge</small></div></div>
@@ -83,7 +101,7 @@
         <div class="eyebrow">Day 3 · Private family identity</div>
         <h2 class="headline">Known by choice.<br><span class="accent">Never exposed.</span></h2>
         <div class="profile-grid">
-          <div class="ui-card"><div class="profile-label">Permanent BaatCheet number</div><div class="profile-value">4829-1034</div><div class="locked">✓ Verified with Google · Gmail stays private</div></div>
+          <div class="ui-card"><div class="profile-label">Permanent BaatCheet number</div><div class="profile-value">xxxxxxxx</div><div class="locked">✓ Verified with Google · Gmail stays private</div></div>
           <div class="ui-card"><div class="profile-label">Family handle</div><div class="profile-value">@dadi</div><div class="locked">🔒 Locked to this Google account</div></div>
         </div>
         <div class="callout">Guests still join instantly. Sign-in is only for a persistent family identity.</div>
@@ -113,22 +131,7 @@
   </div>
   <script>
     window.__timelines = window.__timelines || {};
-    const tl = gsap.timeline({ paused: true });
-    const scenes = ["#scene1", "#scene2", "#scene3", "#scene4", "#scene5", "#scene6"];
-    const starts = [0, 5, 11, 18, 25, 32];
-    scenes.forEach((selector, index) => {
-      const start = starts[index];
-      tl.set(selector, { opacity: 1, zIndex: 2 + index }, start + 0.02);
-      tl.from(selector, { y: 34, opacity: 0, duration: 0.65, ease: index % 2 ? "power3.out" : "sine.out" }, start + 0.08);
-      if (index < scenes.length - 1) {
-        const transition = starts[index + 1] - 0.45;
-        tl.to("#wipe", { scaleX: 1, duration: 0.22, ease: "power3.in" }, transition);
-        tl.to("#wipe", { scaleX: 0, transformOrigin: "right center", duration: 0.34, ease: "power3.out" }, transition + 0.22);
-        tl.set("#wipe", { transformOrigin: "left center" }, transition + 0.58);
-      }
-    });
-    tl.to("#scene6 .headline, #scene6 .url", { opacity: 0, y: -18, duration: 0.45, ease: "power2.in" }, 37.25);
-    window.__timelines["main"] = tl;
+    window.__timelines["main"] = gsap.timeline({ paused: true });
   </script>
 </body>
 </html>
