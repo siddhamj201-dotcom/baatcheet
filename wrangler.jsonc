@@ -30,6 +30,7 @@
     }
   },
   "vars": {
-    "DRY_RUN": "false"
+    "DRY_RUN": "false",
+    "GOOGLE_CLIENT_ID": "164543187431-o8p8ip3nvlcmomi4mrdjnu0agmu8vask.apps.googleusercontent.com"
   }
 }
