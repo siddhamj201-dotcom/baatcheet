@@ -85,11 +85,12 @@
 
         <section class="card feature-card" id="voicemailCard" aria-labelledby="voicemailTitle">
           <div class="feature-card-copy">
-            <span class="eyebrow">Sarvam voicemail</span>
-            <h2 id="voicemailTitle">Leave a message they can hear in their language.</h2>
-            <p>Record once; BaatCheet transcribes, translates and speaks the voicemail back naturally. During calls, Prism flags scam or OTP requests, and your finished call becomes a private family memory card.</p>
+            <span class="eyebrow">Missed-call voicemail</span>
+            <h2 id="voicemailTitle">When they miss your call, leave the important part.</h2>
+            <p>BaatCheet turns an unanswered call into a searchable voice inbox: record a message, get a transcript, see its priority, and ask questions about it later.</p>
+            <div class="voicemail-flow"><span>1&nbsp; Record</span><span>2&nbsp; AI priority + transcript</span><span>3&nbsp; Ask later</span></div>
           </div>
-          <div class="feature-actions">
+          <div class="feature-actions voicemail-composer" id="voicemailComposer">
             <label class="mini-field"><span>I spoke in</span><select id="voicemailSourceLang"></select></label>
             <label class="mini-field"><span>Translate to</span><select id="voicemailLang"></select></label>
             <button type="button" id="voicemailRecordBtn" class="btn btn-primary">Record voicemail</button>
@@ -97,6 +98,8 @@
           </div>
           <div id="voicemailStatus" class="muted-note" aria-live="polite"></div>
           <div id="voicemailResult" class="voicemail-result hidden"></div>
+          <div class="voicemail-inbox-head"><strong>Voicemail inbox</strong><span class="muted-note">Priority and transcript stay on this device.</span></div>
+          <div id="voicemailInboxList" class="voicemail-inbox-list"></div>
         </section>
       </div>
 

@@ -219,6 +219,7 @@ const state = {
 
 const HISTORY_KEY = "baatcheet_history_v1";
 const CONTACTS_KEY = "baatcheet_contacts_v1";
+const VOICEMAILS_KEY = "baatcheet_voicemails_v1";
 const DEVICE_KEY = "baatcheet_device_id_v1";
 
 function loadJson(key, fallback) {
@@ -312,6 +313,43 @@ function renderContactsList() {
           <button type="button" class="btn btn-primary btn-sm" data-dial="${escapeHtml(c.number || "")}" data-peer='${escapeHtml(JSON.stringify(c))}'>Call</button>
     </div>
   `).join("");
+}
+
+function voicemailPriority(check) {
+  if (check?.urgent || check?.scam || check?.otp) return "urgent";
+  if (check?.label && check.label !== "safe") return "important";
+  return "normal";
+}
+
+function renderVoicemailInbox() {
+  const list = $("voicemailInboxList");
+  if (!list) return;
+  const items = loadJson(VOICEMAILS_KEY, []);
+  if (!items.length) {
+    list.innerHTML = `<div class="muted-note">No missed-call voicemails yet. Record one above to create your first inbox card.</div>`;
+    return;
+  }
+  list.innerHTML = items.slice(0, 8).map((item) => `
+    <article class="voicemail-item">
+      <span class="voicemail-priority ${escapeHtml(item.priority || "normal")}">${escapeHtml(item.priority || "normal")}</span>
+      <div><strong>${escapeHtml(item.sender || "Family voicemail")}</strong><div class="muted-note">${escapeHtml(formatCallTime(item.at))} · ${escapeHtml(item.detectedLang || "")}</div><p>${escapeHtml(item.original || item.translated || "No transcript")}</p></div>
+      <button type="button" class="btn btn-outline btn-sm" data-ask-voicemail="${escapeHtml(item.id)}">Ask</button>
+    </article>`).join("");
+}
+
+async function askAboutVoicemail(item) {
+  const question = window.prompt("What do you want to know about this voicemail?");
+  if (!question?.trim()) return;
+  try {
+    const answer = await apiPostJson("/api/voicemail/ask", {
+      transcript: item.original || item.translated || "",
+      question: question.trim(),
+      targetLang: state.outputLang,
+    });
+    $("summaryTitle").textContent = "Voicemail answer";
+    $("summaryContent").innerHTML = `<p>${escapeHtml(answer.answer || "I could not find that in the voicemail.")}</p>`;
+    $("summaryModal")?.classList.remove("hidden");
+  } catch (err) { showToast(err.message || "Could not answer that question."); }
 }
 
 const $ = (id) => document.getElementById(id);
@@ -417,6 +455,16 @@ async function handleVoicemailBlob(blob) {
     $("voicemailResult").classList.remove("hidden");
     status.textContent = `Voicemail ready to replay in ${langName(lang)}. Speech detected as ${langName(data.detectedLang || sourceLang)}.`;
     if (out.audioBase64) enqueueTtsPlayback(out.audioBase64);
+    const safety = await prismCheck(data.originalText || out.translatedText || "");
+    const voicemail = {
+      id: crypto.randomUUID(), at: Date.now(), sender: state.callPeerName || "Missed call",
+      original: data.originalText || "", translated: out.translatedText || "", detectedLang: data.detectedLang || sourceLang,
+      priority: voicemailPriority(safety),
+    };
+    const inbox = loadJson(VOICEMAILS_KEY, []);
+    inbox.unshift(voicemail);
+    saveJson(VOICEMAILS_KEY, inbox.slice(0, 20));
+    renderVoicemailInbox();
     $("voicemailRetranslateBtn")?.addEventListener("click", async () => {
       const corrected = $("voicemailOriginalEdit")?.value.trim();
       if (!corrected) return;
@@ -1220,6 +1268,7 @@ async function init() {
   populateSelect($("profileLangSelect"), LANGUAGES, defOut);
   populateSelect($("voicemailLang"), LANGUAGES, defOut);
   populateSelect($("voicemailSourceLang"), [{ code: "auto", label: "Auto detect" }, ...LANGUAGES], "en-IN");
+  renderVoicemailInbox();
   applyAppLanguage(defOut);
   updateAccountUi();
 
@@ -1451,6 +1500,12 @@ async function init() {
   // Translated voicemail and post-call summary
   $("voicemailRecordBtn")?.addEventListener("click", startVoicemailRecording);
   $("voicemailStopBtn")?.addEventListener("click", stopVoicemailRecording);
+  $("voicemailInboxList")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-ask-voicemail]");
+    if (!btn) return;
+    const item = loadJson(VOICEMAILS_KEY, []).find((v) => v.id === btn.dataset.askVoicemail);
+    if (item) askAboutVoicemail(item);
+  });
   const closeSummary = () => $("summaryModal")?.classList.add("hidden");
   $("closeSummaryModal")?.addEventListener("click", closeSummary);
   $("summaryModal")?.addEventListener("click", (e) => {

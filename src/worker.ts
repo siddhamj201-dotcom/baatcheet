@@ -703,6 +703,32 @@ async function handlePrism(request: Request, env: Env): Promise<Response> {
   });
 }
 
+async function handleVoicemailAsk(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json().catch(() => ({}))) as { transcript?: string; question?: string; targetLang?: string; dryRun?: boolean };
+  const transcript = String(body.transcript || "").trim();
+  const question = String(body.question || "").trim();
+  if (!transcript || !question) return errorResponse("Transcript and question are required", 400, "EMPTY_QUESTION");
+  if (isDryRun(env, body.dryRun)) return jsonResponse({ dryRun: true, answer: "The voicemail says the caller wants to share an important family update." });
+  const apiKey = requireApiKey(env);
+  await assertUnderHardLimit(env);
+  const res = await sarvamFetch("/v2/chat/completions", apiKey, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "sarvam-105b",
+      temperature: 0.2,
+      max_tokens: 180,
+      messages: [
+        { role: "system", content: "Answer questions only from the voicemail transcript. If the answer is not present, say that clearly. Be concise and warm." },
+        { role: "user", content: `Voicemail transcript:\n${transcript}\n\nQuestion (${body.targetLang || "en-IN"}): ${question}` },
+      ],
+    }),
+  });
+  const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+  await recordHardCredits(env, 0.08);
+  return jsonResponse({ dryRun: false, answer: data.choices?.[0]?.message?.content?.trim() || "I could not find that in the voicemail." });
+}
+
 async function handleVoiceClone(request: Request, env: Env): Promise<Response> {
   const form = await request.formData();
   const dryRun = isDryRun(env, form.get("dryRun"));
@@ -813,6 +839,7 @@ export default {
         if (url.pathname === "/api/tts") return await handleTts(request, env);
         if (url.pathname === "/api/summarize") return await handleSummarize(request, env);
         if (url.pathname === "/api/prism") return await handlePrism(request, env);
+        if (url.pathname === "/api/voicemail/ask") return await handleVoicemailAsk(request, env);
         if (url.pathname === "/api/voice-clone") return await handleVoiceClone(request, env);
         if (url.pathname === "/api/auth/google") {
           const body = (await request.json().catch(() => ({}))) as { credential?: string; name?: string; outputLang?: string };

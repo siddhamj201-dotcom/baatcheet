@@ -1169,12 +1169,22 @@ textarea:focus {
 .eyebrow { color: #CF571D; font-size: .74rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 800; }
 .feature-actions { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; justify-content: end; }
 .feature-actions .mini-field { min-width: 145px; }
+.voicemail-flow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+.voicemail-flow span { padding: 7px 11px; border-radius: 999px; background: #F2ECE1; color: #5C5F7E; font-size: .82rem; font-weight: 700; }
 .voicemail-status { min-height: 20px; }
 .voicemail-result { grid-column: 1 / -1; padding: 15px 18px; border-radius: 16px; background: #F2ECE1; color: #1B1C4B; }
 .voicemail-result strong { display: block; margin-bottom: 5px; }
 .voicemail-edit { display: grid; gap: 7px; margin-bottom: 12px; }
 .voicemail-edit textarea { width: 100%; min-height: 66px; resize: vertical; border: 1px solid #DCCFBE; border-radius: 10px; padding: 10px 12px; font: inherit; color: #1B1C4B; background: #fff; }
 .voicemail-result .btn { margin-top: 10px; }
+.voicemail-inbox-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; border-top: 1px solid #E6E0D4; padding-top: 16px; }
+.voicemail-inbox-list { display: grid; gap: 10px; }
+.voicemail-item { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; padding: 13px 15px; border: 1px solid #E6E0D4; border-radius: 14px; background: rgba(255,255,255,.75); }
+.voicemail-priority { padding: 5px 9px; border-radius: 999px; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.voicemail-priority.urgent { background: #F8D8D8; color: #8C2331; }
+.voicemail-priority.important { background: #FBE7B6; color: #8A5A00; }
+.voicemail-priority.normal { background: #DDEEDB; color: #2D6A42; }
+.voicemail-item p { margin: 5px 0 0; color: #5C5F7E; }
 .summary-content { display: grid; gap: 14px; }
 .summary-content .summary-native { padding: 14px 16px; border-radius: 14px; background: #F2ECE1; font-size: 1.08rem; }
 .summary-highlights { margin: 0; padding-left: 22px; }
