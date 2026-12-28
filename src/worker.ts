@@ -601,7 +601,7 @@ async function handleSummarize(request: Request, env: Env): Promise<Response> {
     .map((t) => `${t.speaker}: ${t.original} (${t.translated})`)
     .join("\n");
 
-  const res = await sarvamFetch("/v1/chat/completions", apiKey, {
+  const res = await sarvamFetch("/v2/chat/completions", apiKey, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

@@ -20,6 +20,7 @@ BaatCheet helps families stay close when they do not share a fluent language. Ea
 | Saaras Speech-to-Text | `saaras:v4` | Transcribes short voice utterances and detects Indian-language/code-mixed speech. |
 | Mayura / Sarvam Translate | `mayura:v1`, `sarvam-translate:v1` | Translates each utterance into the listener's selected output language. |
 | Sarvam 105B | `/v1/chat/completions` | Adds respectful family tone and optional idiom notes; also powers post-call summaries. |
+| Token Factory | `/v2/chat/completions` | Generates the post-call family memory card through Sarvam's OpenAI-compatible model API. |
 | Sarvam Prism | `/v2/systemone` (`sarvam-prism`) | Checks live-call text for urgency, scam language, and OTP-sharing risk before it is sent. |
 | Bulbul Text-to-Speech | `bulbul:v4-flash` | Speaks translated text back in a regional voice. |
 
