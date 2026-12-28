@@ -413,10 +413,35 @@ async function handleVoicemailBlob(blob) {
     const data = await apiPostForm("/api/translate-speech", form);
     const out = data.outputs?.[lang] || Object.values(data.outputs || {})[0];
     if (!out) throw new Error("No translation returned");
-    $("voicemailResult").innerHTML = `<strong>Original</strong><div>${escapeHtml(data.originalText || "")}</div><strong style="margin-top:10px">Translated voicemail</strong><div>${escapeHtml(out.translatedText || "")}</div>`;
+    $("voicemailResult").innerHTML = `<label class="voicemail-edit"><strong>Original transcript (edit if a name was misheard)</strong><textarea id="voicemailOriginalEdit">${escapeHtml(data.originalText || "")}</textarea></label><button type="button" id="voicemailRetranslateBtn" class="btn btn-outline btn-sm">Translate corrected text</button><strong style="margin-top:16px">Translated voicemail</strong><div id="voicemailTranslatedText">${escapeHtml(out.translatedText || "")}</div>`;
     $("voicemailResult").classList.remove("hidden");
     status.textContent = `Voicemail ready to replay in ${langName(lang)}. Speech detected as ${langName(data.detectedLang || sourceLang)}.`;
     if (out.audioBase64) enqueueTtsPlayback(out.audioBase64);
+    $("voicemailRetranslateBtn")?.addEventListener("click", async () => {
+      const corrected = $("voicemailOriginalEdit")?.value.trim();
+      if (!corrected) return;
+      const button = $("voicemailRetranslateBtn");
+      button.disabled = true;
+      button.textContent = "Translating…";
+      try {
+        const fresh = await apiPostJson("/api/translate", {
+          text: corrected,
+          sourceLang,
+          targetLang: lang,
+          tone: "elder",
+          speak: true,
+          speaker: "anushka",
+        });
+        $("voicemailTranslatedText").textContent = fresh.translatedText || "";
+        if (fresh.audioBase64) enqueueTtsPlayback(fresh.audioBase64);
+        status.textContent = "Corrected voicemail translated and ready to replay.";
+      } catch (err) {
+        status.textContent = err.message || "Could not re-translate the correction.";
+      } finally {
+        button.disabled = false;
+        button.textContent = "Translate corrected text";
+      }
+    });
   } catch (err) {
     status.textContent = err.message || "Voicemail translation failed.";
   }
@@ -424,9 +449,11 @@ async function handleVoicemailBlob(blob) {
 
 async function startVoicemailRecording() {
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
     state.voicemailChunks = [];
-    const recorder = new MediaRecorder(stream);
+    const recorder = new MediaRecorder(stream, { audioBitsPerSecond: 128000 });
     state.voicemailRecorder = recorder;
     recorder.ondataavailable = (e) => e.data.size && state.voicemailChunks.push(e.data);
     recorder.onstop = () => { stream.getTracks().forEach((t) => t.stop()); handleVoicemailBlob(new Blob(state.voicemailChunks, { type: "audio/webm" })); };
