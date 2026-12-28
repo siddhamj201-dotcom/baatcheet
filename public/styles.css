@@ -1169,6 +1169,8 @@ textarea:focus {
 .eyebrow { color: #CF571D; font-size: .74rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 800; }
 .feature-actions { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; justify-content: end; }
 .feature-actions .mini-field { min-width: 145px; }
+.voicemail-recipient { min-width: 260px; flex: 1 1 280px; }
+.voicemail-recipient input { width: 100%; border: 1px solid #DCCFBE; border-radius: 10px; padding: 10px 12px; font: inherit; color: #1B1C4B; background: #fff; }
 .voicemail-flow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
 .voicemail-flow span { padding: 7px 11px; border-radius: 999px; background: #F2ECE1; color: #5C5F7E; font-size: .82rem; font-weight: 700; }
 .voicemail-status { min-height: 20px; }

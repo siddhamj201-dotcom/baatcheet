@@ -729,6 +729,24 @@ async function handleVoicemailAsk(request: Request, env: Env): Promise<Response>
   return jsonResponse({ dryRun: false, answer: data.choices?.[0]?.message?.content?.trim() || "I could not find that in the voicemail." });
 }
 
+async function handleVoicemailPut(request: Request, env: Env): Promise<Response> {
+  const body = await request.json().catch(() => ({}));
+  const token = String((body as Record<string, unknown>).token || "");
+  if (!token) return errorResponse("Sign in is required to send a voicemail", 403, "SIGNIN_REQUIRED");
+  const id = env.CALL_ROOM.idFromName("__global_directory__");
+  const stub = env.CALL_ROOM.get(id);
+  const res = await stub.fetch("https://dir/_dir/voicemail-put", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(body as Record<string, unknown>), senderHash: token }) });
+  return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/json" } });
+}
+
+async function handleVoicemailInbox(request: Request, env: Env): Promise<Response> {
+  const body = await request.json().catch(() => ({}));
+  const id = env.CALL_ROOM.idFromName("__global_directory__");
+  const stub = env.CALL_ROOM.get(id);
+  const res = await stub.fetch("https://dir/_dir/voicemail-inbox", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+}
+
 async function handleVoiceClone(request: Request, env: Env): Promise<Response> {
   const form = await request.formData();
   const dryRun = isDryRun(env, form.get("dryRun"));
@@ -840,6 +858,8 @@ export default {
         if (url.pathname === "/api/summarize") return await handleSummarize(request, env);
         if (url.pathname === "/api/prism") return await handlePrism(request, env);
         if (url.pathname === "/api/voicemail/ask") return await handleVoicemailAsk(request, env);
+        if (url.pathname === "/api/voicemail/put") return await handleVoicemailPut(request, env);
+        if (url.pathname === "/api/voicemail/inbox") return await handleVoicemailInbox(request, env);
         if (url.pathname === "/api/voice-clone") return await handleVoiceClone(request, env);
         if (url.pathname === "/api/auth/google") {
           const body = (await request.json().catch(() => ({}))) as { credential?: string; name?: string; outputLang?: string };

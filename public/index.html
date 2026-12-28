@@ -26,6 +26,7 @@
       <div class="header-actions hide-elder" id="headerActions">
         <button type="button" id="openHistoryBtn" class="btn btn-outline btn-sm">History</button>
         <button type="button" id="openAccountBtn" class="btn btn-outline btn-sm">My ID</button>
+        <button type="button" id="voicemailRingBtn" class="btn btn-outline btn-sm hidden" aria-label="New voicemails">🔔 <span id="voicemailRingCount">0</span></button>
       </div>
     </div>
   </header>
@@ -91,6 +92,8 @@
             <div class="voicemail-flow"><span>1&nbsp; Record</span><span>2&nbsp; AI priority + transcript</span><span>3&nbsp; Ask later</span></div>
           </div>
           <div class="feature-actions voicemail-composer" id="voicemailComposer">
+            <label class="mini-field voicemail-recipient"><span>Send to registered @username or number</span><input id="voicemailRecipient" type="text" placeholder="@dadi or 4829-1034" maxlength="40" /></label>
+            <button type="button" id="voicemailFindRecipientBtn" class="btn btn-outline btn-sm">Find recipient</button>
             <label class="mini-field"><span>I spoke in</span><select id="voicemailSourceLang"></select></label>
             <label class="mini-field"><span>Translate to</span><select id="voicemailLang"></select></label>
             <button type="button" id="voicemailRecordBtn" class="btn btn-primary">Record voicemail</button>

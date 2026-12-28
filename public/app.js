@@ -214,6 +214,7 @@ const state = {
   voicemailRecorder: null,
   voicemailChunks: [],
   noAnswerTimer: null,
+  voicemailRecipient: null,
   prismBusy: false,
   pendingPeer: null,
 };
@@ -336,6 +337,44 @@ function renderVoicemailInbox() {
       <div><strong>${escapeHtml(item.sender || "Family voicemail")}</strong><div class="muted-note">${escapeHtml(formatCallTime(item.at))} · ${escapeHtml(item.detectedLang || "")}</div><p>${escapeHtml(item.original || item.translated || "No transcript")}</p></div>
       <button type="button" class="btn btn-outline btn-sm" data-ask-voicemail="${escapeHtml(item.id)}">Ask</button>
     </article>`).join("");
+}
+
+function renderIncomingRing(messages) {
+  const unread = (messages || []).filter((m) => !m.read).length;
+  const ring = $("voicemailRingBtn");
+  if (!ring) return;
+  ring.classList.toggle("hidden", unread === 0);
+  $("voicemailRingCount").textContent = String(unread);
+  if (unread) showToast(`You have ${unread} new voicemail${unread === 1 ? "" : "s"}.`);
+}
+
+async function pollVoicemailInbox() {
+  if (!state.authToken) return;
+  try {
+    const data = await apiPostJson("/api/voicemail/inbox", { token: state.authToken });
+    const messages = data.messages || [];
+    renderIncomingRing(messages);
+    if (messages.length) {
+      const local = loadJson(VOICEMAILS_KEY, []);
+      const merged = [...messages.map((m) => ({ id: m.id, at: m.at, sender: m.senderName || "Family voicemail", original: m.original, translated: m.translated, detectedLang: m.detectedLang, priority: m.priority })), ...local.filter((x) => !messages.some((m) => m.id === x.id))];
+      saveJson(VOICEMAILS_KEY, merged.slice(0, 50));
+      renderVoicemailInbox();
+    }
+  } catch {}
+}
+
+async function resolveVoicemailRecipient() {
+  const q = $("voicemailRecipient")?.value.trim() || "";
+  if (!q) return null;
+  const data = await fetch(`/api/directory/search?q=${encodeURIComponent(q)}`).then((r) => r.json()).catch(() => ({ results: [] }));
+  const result = data.results?.[0];
+  if (!result || (data.results || []).length !== 1) {
+    showToast("Choose exactly one registered @username or BaatCheet number.");
+    return null;
+  }
+  $("voicemailRecipient").value = result.username ? `@${result.username}` : result.number;
+  showToast(`Recipient found: ${result.name}`);
+  return result;
 }
 
 async function askAboutVoicemail(item) {
@@ -466,6 +505,18 @@ async function handleVoicemailBlob(blob) {
     inbox.unshift(voicemail);
     saveJson(VOICEMAILS_KEY, inbox.slice(0, 20));
     renderVoicemailInbox();
+    const recipient = state.voicemailRecipient;
+    if (recipient) {
+      const sent = await apiPostJson("/api/voicemail/put", {
+        token: state.authToken,
+        recipientNumber: recipient.number,
+        original: data.originalText || "",
+        translated: out.translatedText || "",
+        priority: voicemailPriority(safety),
+        detectedLang: data.detectedLang || sourceLang,
+      });
+      if (sent.ok) showToast(`Voicemail sent to ${recipient.username ? `@${recipient.username}` : recipient.number}.`);
+    }
     $("voicemailRetranslateBtn")?.addEventListener("click", async () => {
       const corrected = $("voicemailOriginalEdit")?.value.trim();
       if (!corrected) return;
@@ -497,6 +548,9 @@ async function handleVoicemailBlob(blob) {
 }
 
 async function startVoicemailRecording() {
+  if (!state.authToken) { showToast("Sign in with Google to send a voicemail to a registered person."); return; }
+  state.voicemailRecipient = await resolveVoicemailRecipient();
+  if (!state.voicemailRecipient) return;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -1509,6 +1563,13 @@ async function init() {
   // Translated voicemail and post-call summary
   $("voicemailRecordBtn")?.addEventListener("click", startVoicemailRecording);
   $("voicemailStopBtn")?.addEventListener("click", stopVoicemailRecording);
+  $("voicemailFindRecipientBtn")?.addEventListener("click", resolveVoicemailRecipient);
+  $("voicemailRingBtn")?.addEventListener("click", () => {
+    $("voicemailCard")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    renderVoicemailInbox();
+  });
+  setInterval(pollVoicemailInbox, 30000);
+  pollVoicemailInbox();
   $("voicemailInboxList")?.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-ask-voicemail]");
     if (!btn) return;
