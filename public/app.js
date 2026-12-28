@@ -271,6 +271,7 @@ function updateAccountUi() {
   if ($("profileLangSelect") && signedIn) $("profileLangSelect").value = loadPrefs().outputLang || $("joinOutputLang")?.value || "hi-IN";
   $("usernameForm")?.classList.toggle("hidden", !signedIn);
   $("getMyIdBtn")?.classList.toggle("hidden", signedIn);
+  $("googleSignInSlot")?.classList.toggle("hidden", signedIn);
 }
 async function ensureMyId() {
   showToast("Sign in with Google to create your permanent BaatCheet number.");
@@ -1127,7 +1128,13 @@ async function init() {
       if (!cfg?.googleClientId) return;
       const tryRender = () => {
         const slot = $("googleSignInSlot");
-        if (!slot || !window.google?.accounts?.id) return false;
+        if (!slot) return false;
+        if (state.authProvider === "google" && state.authToken) {
+          slot.innerHTML = "";
+          slot.classList.add("hidden");
+          return true;
+        }
+        if (!window.google?.accounts?.id) return false;
         window.google.accounts.id.initialize({
           client_id: cfg.googleClientId,
           callback: async (resp) => {
@@ -1412,7 +1419,7 @@ async function init() {
     showToast("Profile saved.");
   });
 
-  // Day 4: translated voicemail + post-call summary
+  // Translated voicemail and post-call summary
   $("voicemailRecordBtn")?.addEventListener("click", startVoicemailRecording);
   $("voicemailStopBtn")?.addEventListener("click", stopVoicemailRecording);
   const closeSummary = () => $("summaryModal")?.classList.add("hidden");
