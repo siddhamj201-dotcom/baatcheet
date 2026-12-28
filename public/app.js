@@ -213,6 +213,7 @@ const state = {
   callTranscript: [],
   voicemailRecorder: null,
   voicemailChunks: [],
+  noAnswerTimer: null,
   prismBusy: false,
   pendingPeer: null,
 };
@@ -805,6 +806,9 @@ function startCallSession(customRoom = "", peer = null) {
 
   const ws = new WebSocket(wsUrl);
   state.ws = ws;
+  state.noAnswerTimer = setTimeout(() => {
+    if (state.peers.size === 0 && state.ws?.readyState === WebSocket.OPEN) $("missedCallModal")?.classList.remove("hidden");
+  }, 20000);
 
   ws.onmessage = async (event) => {
     const msg = JSON.parse(event.data);
@@ -817,8 +821,11 @@ function startCallSession(customRoom = "", peer = null) {
         const pc = createPeerConnection(peer.id, true);
         state.peers.set(peer.id, { meta: peer, pc, stream: null });
       }
+      if (state.peers.size) { clearTimeout(state.noAnswerTimer); state.noAnswerTimer = null; }
       renderVideoGrid();
     } else if (msg.type === "peer-joined") {
+      clearTimeout(state.noAnswerTimer);
+      state.noAnswerTimer = null;
       const pc = createPeerConnection(msg.peer.id, false);
       state.peers.set(msg.peer.id, { meta: msg.peer, pc, stream: null });
       renderVideoGrid();
@@ -1149,6 +1156,8 @@ async function sendTextMessageToRoom(text) {
 }
 
 function endCall() {
+  clearTimeout(state.noAnswerTimer);
+  state.noAnswerTimer = null;
   if (state.callStartedAt > 0) {
     const durationSec = Math.max(1, (Date.now() - state.callStartedAt) / 1000);
     const items = loadJson(HISTORY_KEY, []);
@@ -1510,6 +1519,15 @@ async function init() {
   $("closeSummaryModal")?.addEventListener("click", closeSummary);
   $("summaryModal")?.addEventListener("click", (e) => {
     if (e.target === $("summaryModal")) closeSummary();
+  });
+  const closeMissed = () => $("missedCallModal")?.classList.add("hidden");
+  $("closeMissedCallModal")?.addEventListener("click", closeMissed);
+  $("cancelMissedCallBtn")?.addEventListener("click", closeMissed);
+  $("leaveMissedVoicemailBtn")?.addEventListener("click", () => {
+    closeMissed();
+    endCall();
+    $("voicemailCard")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    $("voicemailRecordBtn")?.focus();
   });
 
   // Search / Dial bar
