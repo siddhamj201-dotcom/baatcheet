@@ -400,11 +400,12 @@ async function generatePostCallSummary() {
 
 async function handleVoicemailBlob(blob) {
   const lang = $("voicemailLang")?.value || state.outputLang;
+  const sourceLang = $("voicemailSourceLang")?.value || "en-IN";
   const status = $("voicemailStatus");
   status.textContent = "Transcribing and translating with Sarvam…";
   const form = new FormData();
   form.append("file", blob, "voicemail.webm");
-  form.append("sourceLang", "auto");
+  form.append("sourceLang", sourceLang);
   form.append("targetLangs", lang);
   form.append("tone", "elder");
   form.append("idiomNote", "false");
@@ -414,7 +415,7 @@ async function handleVoicemailBlob(blob) {
     if (!out) throw new Error("No translation returned");
     $("voicemailResult").innerHTML = `<strong>Original</strong><div>${escapeHtml(data.originalText || "")}</div><strong style="margin-top:10px">Translated voicemail</strong><div>${escapeHtml(out.translatedText || "")}</div>`;
     $("voicemailResult").classList.remove("hidden");
-    status.textContent = "Voicemail ready to replay in the selected language.";
+    status.textContent = `Voicemail ready to replay in ${langName(lang)}. Speech detected as ${langName(data.detectedLang || sourceLang)}.`;
     if (out.audioBase64) enqueueTtsPlayback(out.audioBase64);
   } catch (err) {
     status.textContent = err.message || "Voicemail translation failed.";
@@ -1191,6 +1192,7 @@ async function init() {
   populateSelect($("liveOutputLang"), LANGUAGES, defOut);
   populateSelect($("profileLangSelect"), LANGUAGES, defOut);
   populateSelect($("voicemailLang"), LANGUAGES, defOut);
+  populateSelect($("voicemailSourceLang"), [{ code: "auto", label: "Auto detect" }, ...LANGUAGES], "en-IN");
   applyAppLanguage(defOut);
   updateAccountUi();
 
