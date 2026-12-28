@@ -82,6 +82,21 @@
           </div>
           <div id="dirSearchResults" class="dir-results hidden"></div>
         </div>
+
+        <section class="card day4-card" id="voicemailCard" aria-labelledby="voicemailTitle">
+          <div class="day4-card-copy">
+            <span class="eyebrow">Day 4 · Sarvam voicemail</span>
+            <h2 id="voicemailTitle">Leave a message they can hear in their language.</h2>
+            <p>Record once; BaatCheet transcribes, translates and speaks the voicemail back naturally.</p>
+          </div>
+          <div class="day4-actions">
+            <label class="mini-field"><span>Translate to</span><select id="voicemailLang"></select></label>
+            <button type="button" id="voicemailRecordBtn" class="btn btn-primary">Record voicemail</button>
+            <button type="button" id="voicemailStopBtn" class="btn btn-outline hidden">Stop &amp; translate</button>
+          </div>
+          <div id="voicemailStatus" class="muted-note" aria-live="polite"></div>
+          <div id="voicemailResult" class="voicemail-result hidden"></div>
+        </section>
       </div>
 
       <!-- DEDICATED INVITE JOIN SCREEN (Shown when opening a /xxx-xxx-xxx link) -->
@@ -229,6 +244,13 @@
         <button type="button" id="confirmCamBtn" class="btn btn-primary">Turn On Camera</button>
         <button type="button" id="cancelCamBtn" class="btn btn-outline">Cancel</button>
       </div>
+    </div>
+  </div>
+
+  <div id="summaryModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="summaryTitle">
+    <div class="modal-card card modal-wide">
+      <div class="drawer-head"><h2 id="summaryTitle">Family Memory Card</h2><button type="button" id="closeSummaryModal" class="btn-icon" aria-label="Close">✕</button></div>
+      <div id="summaryContent" class="summary-content"></div>
     </div>
   </div>
 

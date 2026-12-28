@@ -650,6 +650,59 @@ async function handleSummarize(request: Request, env: Env): Promise<Response> {
   });
 }
 
+async function handlePrism(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json().catch(() => ({}))) as { text?: string; dryRun?: boolean };
+  const text = String(body.text || "").trim();
+  if (!text) return errorResponse("Text is required", 400, "EMPTY_TEXT");
+  if (isDryRun(env, body.dryRun)) {
+    return jsonResponse({
+      dryRun: true,
+      urgent: false,
+      scam: false,
+      otp: false,
+      confidence: 0.99,
+      label: "safe",
+      notice: "Dry-Run Prism safety check",
+    });
+  }
+
+  const apiKey = requireApiKey(env);
+  await assertUnderHardLimit(env);
+  const res = await sarvamFetch("/v2/systemone", apiKey, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "sarvam-prism",
+      state: text,
+      questions: {
+        urgency: { type: "noul", instructions: "Is this message urgent or time-sensitive?" },
+        risk: {
+          type: "choice",
+          instructions: "Classify the message for a family-call safety guard.",
+          criteria: ["safe", "scam", "otp"],
+        },
+      },
+    }),
+  });
+  const data = (await res.json()) as {
+    answers?: Record<string, { noul?: number; choice?: string; confidence?: number; probabilities?: Record<string, number> }>;
+  };
+  const urgency = data.answers?.urgency || {};
+  const risk = data.answers?.risk || {};
+  const label = risk.choice || "safe";
+  const probabilities = risk.probabilities || {};
+  await recordHardCredits(env, 0.05);
+  return jsonResponse({
+    dryRun: false,
+    urgent: Number(urgency.noul || 0) >= 0.65,
+    scam: label === "scam" || Number(probabilities.scam || 0) >= 0.65,
+    otp: label === "otp" || Number(probabilities.otp || 0) >= 0.65,
+    label,
+    confidence: Number(risk.confidence || 0),
+    probabilities,
+  });
+}
+
 async function handleVoiceClone(request: Request, env: Env): Promise<Response> {
   const form = await request.formData();
   const dryRun = isDryRun(env, form.get("dryRun"));
@@ -759,6 +812,7 @@ export default {
         if (url.pathname === "/api/translate") return await handleTranslate(request, env);
         if (url.pathname === "/api/tts") return await handleTts(request, env);
         if (url.pathname === "/api/summarize") return await handleSummarize(request, env);
+        if (url.pathname === "/api/prism") return await handlePrism(request, env);
         if (url.pathname === "/api/voice-clone") return await handleVoiceClone(request, env);
         if (url.pathname === "/api/auth/google") {
           const body = (await request.json().catch(() => ({}))) as { credential?: string; name?: string; outputLang?: string };

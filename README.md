@@ -20,6 +20,7 @@ BaatCheet helps families stay close when they do not share a fluent language. Ea
 | Saaras Speech-to-Text | `saaras:v4` | Transcribes short voice utterances and detects Indian-language/code-mixed speech. |
 | Mayura / Sarvam Translate | `mayura:v1`, `sarvam-translate:v1` | Translates each utterance into the listener's selected output language. |
 | Sarvam 105B | `/v1/chat/completions` | Adds respectful family tone and optional idiom notes; also powers post-call summaries. |
+| Sarvam Prism | `/v2/systemone` (`sarvam-prism`) | Checks live-call text for urgency, scam language, and OTP-sharing risk before it is sent. |
 | Bulbul Text-to-Speech | `bulbul:v4-flash` | Speaks translated text back in a regional voice. |
 
 The live Worker is connected to Sarvam when `SARVAM_API_KEY` is configured. `/api/health` reports `mode: live`; without the key, the app falls back to Dry-Run mode for demos.
@@ -33,6 +34,8 @@ The live Worker is connected to Sarvam when `SARVAM_API_KEY` is configured. `/ap
 - Google sign-in with a permanent BaatCheet number and immutable `@username`.
 - Username/number search, saved contacts, call history, callback, and call type/duration/participant tracking.
 - Camera confirmation gate and hardware release when mic/camera are turned off.
+- Translated voicemail: record once, translate into the recipient's language, and replay with Bulbul voice.
+- Prism safety guard for urgent/scam/OTP messages plus a Sarvam 105B post-call family memory card.
 - Elder Mode via `?mode=elder`.
 
 ## Local development and deployment

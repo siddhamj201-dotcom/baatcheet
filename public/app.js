@@ -210,6 +210,10 @@ const state = {
   callMaxPeers: 1,
   callPeerName: "",
   callPeerNumber: "",
+  callTranscript: [],
+  voicemailRecorder: null,
+  voicemailChunks: [],
+  prismBusy: false,
   pendingPeer: null,
 };
 
@@ -341,6 +345,103 @@ function showToast(msg, ms = 4200) {
   el.classList.remove("hidden");
   clearTimeout(el._timer);
   el._timer = setTimeout(() => el.classList.add("hidden"), ms);
+}
+
+function showPrismAlert(message) {
+  let el = $("prismAlert");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "prismAlert";
+    el.className = "prism-alert";
+    document.body.appendChild(el);
+  }
+  el.textContent = `Safety check: ${message}`;
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.remove(), 6500);
+}
+
+async function prismCheck(text) {
+  if (!text?.trim() || state.prismBusy) return { safe: true };
+  state.prismBusy = true;
+  try {
+    const result = await apiPostJson("/api/prism", { text: text.trim() });
+    const blocked = result.scam || result.otp;
+    if (result.urgent) showPrismAlert("This message looks urgent. Pause and verify before acting.");
+    if (result.otp) showPrismAlert("Possible OTP request detected. Never share a one-time password.");
+    else if (result.scam) showPrismAlert("Possible scam language detected. Verify the caller independently.");
+    return { ...result, safe: !blocked };
+  } catch {
+    return { safe: true };
+  } finally {
+    state.prismBusy = false;
+  }
+}
+
+function appendCallTranscript(speaker, original, translated) {
+  if (!original?.trim() && !translated?.trim()) return;
+  state.callTranscript.push({ speaker: speaker || "Family", original: original || translated, translated: translated || original });
+  state.callTranscript = state.callTranscript.slice(-40);
+}
+
+async function generatePostCallSummary() {
+  try {
+    const data = await apiPostJson("/api/summarize", { transcripts: state.callTranscript, targetLang: state.outputLang });
+    $("summaryTitle").textContent = data.title || "Family Memory Card";
+    $("summaryContent").innerHTML = `
+      <p>${escapeHtml(data.englishSummary || "A warm family catch-up call.")}</p>
+      ${data.nativeSummary ? `<div class="summary-native">${escapeHtml(data.nativeSummary)}</div>` : ""}
+      ${Array.isArray(data.highlights) ? `<ul class="summary-highlights">${data.highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join("")}</ul>` : ""}`;
+    $("summaryModal")?.classList.remove("hidden");
+  } catch (err) {
+    showToast(`Summary unavailable: ${err.message}`);
+  }
+}
+
+async function handleVoicemailBlob(blob) {
+  const lang = $("voicemailLang")?.value || state.outputLang;
+  const status = $("voicemailStatus");
+  status.textContent = "Transcribing and translating with Sarvam…";
+  const form = new FormData();
+  form.append("file", blob, "voicemail.webm");
+  form.append("sourceLang", "auto");
+  form.append("targetLangs", lang);
+  form.append("tone", "elder");
+  form.append("idiomNote", "false");
+  try {
+    const data = await apiPostForm("/api/translate-speech", form);
+    const out = data.outputs?.[lang] || Object.values(data.outputs || {})[0];
+    if (!out) throw new Error("No translation returned");
+    $("voicemailResult").innerHTML = `<strong>Original</strong><div>${escapeHtml(data.originalText || "")}</div><strong style="margin-top:10px">Translated voicemail</strong><div>${escapeHtml(out.translatedText || "")}</div>`;
+    $("voicemailResult").classList.remove("hidden");
+    status.textContent = "Voicemail ready to replay in the selected language.";
+    if (out.audioBase64) enqueueTtsPlayback(out.audioBase64);
+  } catch (err) {
+    status.textContent = err.message || "Voicemail translation failed.";
+  }
+}
+
+async function startVoicemailRecording() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    state.voicemailChunks = [];
+    const recorder = new MediaRecorder(stream);
+    state.voicemailRecorder = recorder;
+    recorder.ondataavailable = (e) => e.data.size && state.voicemailChunks.push(e.data);
+    recorder.onstop = () => { stream.getTracks().forEach((t) => t.stop()); handleVoicemailBlob(new Blob(state.voicemailChunks, { type: "audio/webm" })); };
+    recorder.start();
+    $("voicemailRecordBtn").classList.add("hidden");
+    $("voicemailStopBtn").classList.remove("hidden");
+    $("voicemailStatus").textContent = "Recording voicemail… tap stop when finished.";
+  } catch {
+    showToast("Microphone permission denied.");
+  }
+}
+
+function stopVoicemailRecording() {
+  if (state.voicemailRecorder?.state === "recording") state.voicemailRecorder.stop();
+  state.voicemailRecorder = null;
+  $("voicemailRecordBtn").classList.remove("hidden");
+  $("voicemailStopBtn").classList.add("hidden");
 }
 
 function populateSelect(el, items, defaultVal) {
@@ -607,6 +708,7 @@ function startCallSession(customRoom = "", peer = null) {
   state.callStartedAt = Date.now();
   state.callUsedVideo = false;
   state.callMaxPeers = 1;
+  state.callTranscript = [];
   state.callPeerName = peer?.name || state.pendingPeer?.name || "";
   state.callPeerNumber = peer?.number || state.pendingPeer?.number || "";
   state.pendingPeer = null;
@@ -687,6 +789,8 @@ function displayIncomingUtterance(msg) {
   $("subSpeaker").textContent = msg.fromName;
   $("subNative").textContent = msg.translatedText || msg.originalText;
   appendChatBubble(msg.fromName, msg.translatedText || msg.originalText);
+  appendCallTranscript(msg.fromName, msg.originalText, msg.translatedText);
+  prismCheck(msg.originalText || msg.translatedText);
   if (msg.audioBase64) enqueueTtsPlayback(msg.audioBase64);
 }
 
@@ -724,6 +828,9 @@ async function processRecordedUtterance(audioBlob) {
     }
 
     const selfPreview = data.outputs[state.outputLang] || Object.values(data.outputs)[0];
+    const safety = await prismCheck(data.originalText);
+    if (!safety.safe) return;
+    appendCallTranscript(`${state.selfName} (You)`, data.originalText, selfPreview?.translatedText || data.originalText);
     $("subSpeaker").textContent = `${state.selfName} (You)`;
     $("subNative").textContent = selfPreview?.translatedText || data.originalText;
 
@@ -920,6 +1027,8 @@ async function togglePttRecording() {
 }
 
 async function sendTextMessageToRoom(text) {
+  const safety = await prismCheck(text);
+  if (!safety.safe) return;
   const targetLangs = getTargetLangs();
   for (const targetLang of targetLangs) {
     try {
@@ -946,6 +1055,8 @@ async function sendTextMessageToRoom(text) {
           })
         );
       }
+
+      appendCallTranscript(`${state.selfName} (You)`, text, res.translatedText || text);
 
       if (state.peers.size === 0) {
         $("subSpeaker").textContent = `${state.selfName} (You)`;
@@ -991,6 +1102,7 @@ function endCall() {
   $("callRoom").classList.add("hidden");
   $("callLobby").classList.remove("hidden");
   showToast("Call ended.");
+  if (state.callTranscript.length) setTimeout(() => generatePostCallSummary(), 200);
 }
 
 /* ==================== BOOTSTRAP ==================== */
@@ -1071,6 +1183,7 @@ async function init() {
   populateSelect($("inviteOutputLang"), LANGUAGES, defOut);
   populateSelect($("liveOutputLang"), LANGUAGES, defOut);
   populateSelect($("profileLangSelect"), LANGUAGES, defOut);
+  populateSelect($("voicemailLang"), LANGUAGES, defOut);
   applyAppLanguage(defOut);
   updateAccountUi();
 
@@ -1297,6 +1410,15 @@ async function init() {
     applyAppLanguage(lang);
     updateAccountUi();
     showToast("Profile saved.");
+  });
+
+  // Day 4: translated voicemail + post-call summary
+  $("voicemailRecordBtn")?.addEventListener("click", startVoicemailRecording);
+  $("voicemailStopBtn")?.addEventListener("click", stopVoicemailRecording);
+  const closeSummary = () => $("summaryModal")?.classList.add("hidden");
+  $("closeSummaryModal")?.addEventListener("click", closeSummary);
+  $("summaryModal")?.addEventListener("click", (e) => {
+    if (e.target === $("summaryModal")) closeSummary();
   });
 
   // Search / Dial bar
