@@ -100,6 +100,14 @@ The product is designed for grandparents, parents, and family members who may no
 - `POST /api/voicemail/inbox` — retrieve the signed-in recipient’s inbox.
 - `POST /api/voicemail/ask` — answer a question from one voicemail transcript.
 
+## Completed roadmap
+
+### Day 4 — AI Voicemail & Token Factory (complete)
+
+- AI Voicemail — unanswered calls surface a missed-call modal after 20 seconds; caller records a voice message that is transcribed, translated, prioritized, and saved to the inbox.
+- Sarvam Prism — analyzes each voicemail for urgency, scams, OTP requests, or emergencies; assigns priority (normal / important / urgent).
+- Token Factory — transcribes the voicemail via Sarvam Saaras, generates a concise summary via Sarvam 105B, and lets the recipient ask questions answered only from the transcript.
+
 ## Planned roadmap
 
 ### Day 5 — family assistance

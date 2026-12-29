@@ -1180,6 +1180,8 @@ textarea:focus {
 .voicemail-edit textarea { width: 100%; min-height: 66px; resize: vertical; border: 1px solid #DCCFBE; border-radius: 10px; padding: 10px 12px; font: inherit; color: #1B1C4B; background: #fff; }
 .voicemail-result .btn { margin-top: 10px; }
 .voicemail-inbox-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; border-top: 1px solid #E6E0D4; padding-top: 16px; }
+.voicemail-summary { margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: #F2ECE1; color: #1B1C4B; border: 1px solid #E6E0D4; }
+.voicemail-summary p { margin: 0 0 8px; color: #5C5F7E; font-size: 14px; line-height: 1.5; }
 .voicemail-inbox-list { display: grid; gap: 10px; }
 .voicemail-item { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; padding: 13px 15px; border: 1px solid #E6E0D4; border-radius: 14px; background: rgba(255,255,255,.75); }
 .voicemail-priority { padding: 5px 9px; border-radius: 999px; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
@@ -1196,6 +1198,127 @@ textarea:focus {
 .btn-ptt.recording {
   background: var(--saffron);
   border-color: var(--saffron);
+}
+
+/* APP LEVEL TABS */
+.app-tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin-bottom: 20px;
+}
+
+.app-tab {
+  flex: 1;
+  padding: 14px 10px;
+  border: none;
+  background: transparent;
+  color: var(--mute);
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+
+.app-tab:hover {
+  color: var(--ink);
+  background: rgba(27, 28, 75, 0.04);
+}
+
+.app-tab.active {
+  color: var(--ink);
+  border-bottom-color: var(--saffron);
+  background: #FFF8F0;
+}
+
+/* SECTION HEADERS */
+.section-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.section-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.section-head .muted-note {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* CALL SECTION */
+.call-section {
+  margin-bottom: 20px;
+}
+
+.call-section .lobby-actions {
+  margin-top: 16px;
+  justify-content: flex-start;
+}
+
+/* VOICEMAIL SECTION */
+.voicemail-section {
+  margin-bottom: 20px;
+}
+
+.voicemail-section .voicemail-inbox-list {
+  display: grid;
+  gap: 10px;
+}
+
+/* CONTACTS SECTION */
+.contacts-section {
+  margin-bottom: 20px;
+}
+
+.contacts-heading {
+  margin: 20px 0 12px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.contacts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.contact-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.contact-item .contact-info strong {
+  display: block;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.contact-item .contact-info span {
+  display: block;
+  font-size: 13px;
+  color: var(--mute);
 }
 
 /* RESULT BOXES & MODALS */
@@ -1287,6 +1410,101 @@ body.elder-mode .subtitle-native {
   font-size: clamp(26px, 3.6vw, 36px);
 }
 
+/* HOME / CONTACTS TABS */
+.home-tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+
+.home-tab {
+  flex: 1;
+  padding: 12px 20px;
+  border: none;
+  background: transparent;
+  color: var(--mute);
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.home-tab:hover {
+  color: var(--ink);
+  background: var(--bg);
+}
+
+.home-tab.active {
+  color: var(--saffron-dark);
+  border-bottom: 2px solid var(--saffron);
+  background: var(--soft);
+}
+
+.home-tab-panel {
+  display: none;
+  animation: fadeIn 0.3s ease;
+}
+
+.home-tab-panel.active {
+  display: block;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* SECTION HEADERS */
+.section-head {
+  margin-bottom: 16px;
+}
+
+.section-head h2 {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+}
+
+.section-head .muted-note {
+  margin: 0;
+}
+
+/* CALL SECTION */
+.call-section .section-head {
+  margin-bottom: 18px;
+}
+
+/* VOICEMAIL SECTION */
+.voicemail-section .section-head {
+  margin-bottom: 16px;
+}
+
+/* CONTACTS SECTION */
+.contacts-section .section-head {
+  margin-bottom: 16px;
+}
+
+.contacts-heading {
+  margin: 16px 0 10px;
+  font-size: 1rem;
+}
+
+/* MISSED CALL MODAL - RECORDING STATE */
+.missed-call-recording {
+  animation: fadeIn 0.3s ease;
+}
+
+.missed-call-recording select {
+  margin-bottom: 12px;
+}
+
+.missed-call-recording .btn-danger {
+  margin-bottom: 8px;
+}
+
 @media (max-width: 768px) {
   .lobby-grid {
     grid-template-columns: 1fr;
@@ -1303,5 +1521,26 @@ body.elder-mode .subtitle-native {
   }
   .btn-ptt {
     width: 100%;
+  }
+  .home-tabs {
+    flex-direction: column;
+    border-bottom: none;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 16px;
+  }
+  .home-tab {
+    border-bottom: none;
+    text-align: left;
+    padding: 12px 16px;
+  }
+  .home-tab.active {
+    border-bottom: none;
+    background: var(--soft);
+    color: var(--saffron-dark);
+  }
+  .home-tab-panel {
+    padding: 0;
   }
 }

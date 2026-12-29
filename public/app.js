@@ -336,6 +336,7 @@ function renderVoicemailInbox() {
       <span class="voicemail-priority ${escapeHtml(item.priority || "normal")}">${escapeHtml(item.priority || "normal")}</span>
       <div><strong>${escapeHtml(item.sender || "Family voicemail")}</strong><div class="muted-note">${escapeHtml(formatCallTime(item.at))} · ${escapeHtml(item.detectedLang || "")}</div><p>${escapeHtml(item.original || item.translated || "No transcript")}</p></div>
       <button type="button" class="btn btn-outline btn-sm" data-ask-voicemail="${escapeHtml(item.id)}">Ask</button>
+      <button type="button" class="btn btn-outline btn-sm" data-summarize-voicemail="${escapeHtml(item.id)}">Summarize</button>
     </article>`).join("");
 }
 
@@ -390,6 +391,18 @@ async function askAboutVoicemail(item) {
     $("summaryContent").innerHTML = `<p>${escapeHtml(answer.answer || "I could not find that in the voicemail.")}</p>`;
     $("summaryModal")?.classList.remove("hidden");
   } catch (err) { showToast(err.message || "Could not answer that question."); }
+}
+
+async function summarizeVoicemail(item) {
+  try {
+    const data = await apiPostJson("/api/voicemail/summarize", {
+      transcript: item.original || item.translated || "",
+      targetLang: state.outputLang,
+    });
+    $("summaryTitle").textContent = "Voicemail summary";
+    $("summaryContent").innerHTML = `<p>${escapeHtml(data.summary || "No summary available.")}</p>`;
+    $("summaryModal")?.classList.remove("hidden");
+  } catch (err) { showToast(err.message || "Could not summarize this voicemail."); }
 }
 
 const $ = (id) => document.getElementById(id);
@@ -480,7 +493,7 @@ async function handleVoicemailBlob(blob) {
   const lang = $("voicemailLang")?.value || state.outputLang;
   const sourceLang = $("voicemailSourceLang")?.value || "en-IN";
   const status = $("voicemailStatus");
-  status.textContent = "Transcribing and translating with Sarvam…";
+  status?.textContent && (status.textContent = "Transcribing and translating with Sarvam…");
   const form = new FormData();
   form.append("file", blob, "voicemail.webm");
   form.append("sourceLang", sourceLang);
@@ -491,9 +504,12 @@ async function handleVoicemailBlob(blob) {
     const data = await apiPostForm("/api/translate-speech", form);
     const out = data.outputs?.[lang] || Object.values(data.outputs || {})[0];
     if (!out) throw new Error("No translation returned");
-    $("voicemailResult").innerHTML = `<label class="voicemail-edit"><strong>Original transcript (edit if a name was misheard)</strong><textarea id="voicemailOriginalEdit">${escapeHtml(data.originalText || "")}</textarea></label><button type="button" id="voicemailRetranslateBtn" class="btn btn-outline btn-sm">Translate corrected text</button><strong style="margin-top:16px">Translated voicemail</strong><div id="voicemailTranslatedText">${escapeHtml(out.translatedText || "")}</div>`;
-    $("voicemailResult").classList.remove("hidden");
-    status.textContent = `Voicemail ready to replay in ${langName(lang)}. Speech detected as ${langName(data.detectedLang || sourceLang)}.`;
+    const resultEl = $("voicemailResult");
+    if (resultEl) {
+      resultEl.innerHTML = `<label class="voicemail-edit"><strong>Original transcript (edit if a name was misheard)</strong><textarea id="voicemailOriginalEdit">${escapeHtml(data.originalText || "")}</textarea></label><button type="button" id="voicemailRetranslateBtn" class="btn btn-outline btn-sm">Translate corrected text</button><strong style="margin-top:16px">Translated voicemail</strong><div id="voicemailTranslatedText">${escapeHtml(out.translatedText || "")}</div>`;
+      resultEl.classList.remove("hidden");
+    }
+    status?.textContent && (status.textContent = `Voicemail ready to replay in ${langName(lang)}. Speech detected as ${langName(data.detectedLang || sourceLang)}.`);
     if (out.audioBase64) enqueueTtsPlayback(out.audioBase64);
     const safety = await prismCheck(data.originalText || out.translatedText || "");
     const voicemail = {
@@ -534,23 +550,27 @@ async function handleVoicemailBlob(blob) {
         });
         $("voicemailTranslatedText").textContent = fresh.translatedText || "";
         if (fresh.audioBase64) enqueueTtsPlayback(fresh.audioBase64);
-        status.textContent = "Corrected voicemail translated and ready to replay.";
+        status?.textContent && (status.textContent = "Corrected voicemail translated and ready to replay.");
       } catch (err) {
-        status.textContent = err.message || "Could not re-translate the correction.";
+        status?.textContent && (status.textContent = err.message || "Could not re-translate the correction.");
       } finally {
         button.disabled = false;
         button.textContent = "Translate corrected text";
       }
     });
   } catch (err) {
-    status.textContent = err.message || "Voicemail translation failed.";
+    status?.textContent && (status.textContent = err.message || "Voicemail translation failed.");
   }
 }
 
-async function startVoicemailRecording() {
-  if (!state.authToken) { showToast("Sign in with Google to send a voicemail to a registered person."); return; }
-  state.voicemailRecipient = await resolveVoicemailRecipient();
-  if (!state.voicemailRecipient) return;
+async function startVoicemailRecording(preResolvedRecipient) {
+  if (!state.authToken) { showToast("Sign in with Google to send a voicemail to a registered person."); return false; }
+  if (preResolvedRecipient) {
+    state.voicemailRecipient = preResolvedRecipient;
+  } else {
+    state.voicemailRecipient = await resolveVoicemailRecipient();
+    if (!state.voicemailRecipient) return false;
+  }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -561,19 +581,16 @@ async function startVoicemailRecording() {
     recorder.ondataavailable = (e) => e.data.size && state.voicemailChunks.push(e.data);
     recorder.onstop = () => { stream.getTracks().forEach((t) => t.stop()); handleVoicemailBlob(new Blob(state.voicemailChunks, { type: "audio/webm" })); };
     recorder.start();
-    $("voicemailRecordBtn").classList.add("hidden");
-    $("voicemailStopBtn").classList.remove("hidden");
-    $("voicemailStatus").textContent = "Recording voicemail… tap stop when finished.";
+    return true;
   } catch {
     showToast("Microphone permission denied.");
+    return false;
   }
 }
 
 function stopVoicemailRecording() {
   if (state.voicemailRecorder?.state === "recording") state.voicemailRecorder.stop();
   state.voicemailRecorder = null;
-  $("voicemailRecordBtn").classList.remove("hidden");
-  $("voicemailStopBtn").classList.add("hidden");
 }
 
 function populateSelect(el, items, defaultVal) {
@@ -1331,8 +1348,20 @@ async function init() {
   populateSelect($("profileLangSelect"), LANGUAGES, defOut);
   populateSelect($("voicemailLang"), LANGUAGES, defOut);
   populateSelect($("voicemailSourceLang"), [{ code: "auto", label: "Auto detect" }, ...LANGUAGES], "en-IN");
+  populateSelect($("missedCallLang"), LANGUAGES, defOut);
   renderVoicemailInbox();
   applyAppLanguage(defOut);
+
+  // HOME / CONTACTS TAB SWITCHING
+  document.querySelectorAll(".home-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".home-tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      document.querySelectorAll(".home-tab-panel").forEach((p) => p.classList.add("hidden"));
+      const panel = $("tab-" + tab.dataset.tab);
+      if (panel) panel.classList.remove("hidden");
+    });
+  });
   updateAccountUi();
 
   const params = new URLSearchParams(location.search);
@@ -1561,20 +1590,24 @@ async function init() {
   });
 
   // Translated voicemail and post-call summary
-  $("voicemailRecordBtn")?.addEventListener("click", startVoicemailRecording);
-  $("voicemailStopBtn")?.addEventListener("click", stopVoicemailRecording);
-  $("voicemailFindRecipientBtn")?.addEventListener("click", resolveVoicemailRecipient);
+  // Voicemail recording is now triggered only via the missed-call modal (no standalone composer on homepage)
   $("voicemailRingBtn")?.addEventListener("click", () => {
-    $("voicemailCard")?.scrollIntoView({ behavior: "smooth", block: "center" });
     renderVoicemailInbox();
   });
   setInterval(pollVoicemailInbox, 30000);
   pollVoicemailInbox();
   $("voicemailInboxList")?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-ask-voicemail]");
-    if (!btn) return;
-    const item = loadJson(VOICEMAILS_KEY, []).find((v) => v.id === btn.dataset.askVoicemail);
-    if (item) askAboutVoicemail(item);
+    const askBtn = e.target.closest("[data-ask-voicemail]");
+    if (askBtn) {
+      const item = loadJson(VOICEMAILS_KEY, []).find((v) => v.id === askBtn.dataset.askVoicemail);
+      if (item) askAboutVoicemail(item);
+      return;
+    }
+    const sumBtn = e.target.closest("[data-summarize-voicemail]");
+    if (sumBtn) {
+      const item = loadJson(VOICEMAILS_KEY, []).find((v) => v.id === sumBtn.dataset.summarizeVoicemail);
+      if (item) summarizeVoicemail(item);
+    }
   });
   const closeSummary = () => $("summaryModal")?.classList.add("hidden");
   $("closeSummaryModal")?.addEventListener("click", closeSummary);
@@ -1584,11 +1617,33 @@ async function init() {
   const closeMissed = () => $("missedCallModal")?.classList.add("hidden");
   $("closeMissedCallModal")?.addEventListener("click", closeMissed);
   $("cancelMissedCallBtn")?.addEventListener("click", closeMissed);
-  $("leaveMissedVoicemailBtn")?.addEventListener("click", () => {
+  $("leaveMissedVoicemailBtn")?.addEventListener("click", async () => {
     closeMissed();
     endCall();
-    $("voicemailCard")?.scrollIntoView({ behavior: "smooth", block: "center" });
-    $("voicemailRecordBtn")?.focus();
+    $("missedCallPrompt")?.classList.add("hidden");
+    $("missedCallRecording")?.classList.remove("hidden");
+    $("missedCallPeerName").textContent = state.callPeerName || "Missed caller";
+    $("missedCallLang").value = state.outputLang;
+    const recipient = state.callPeerNumber ? { number: state.callPeerNumber, name: state.callPeerName || "Missed caller" } : null;
+    if (!recipient) {
+      showToast("No caller to send voicemail to.");
+      $("missedCallRecording")?.classList.add("hidden");
+      return;
+    }
+    const started = await startVoicemailRecording(recipient);
+    if (!started) {
+      $("missedCallRecording")?.classList.add("hidden");
+      $("missedCallPrompt")?.classList.remove("hidden");
+    }
+  });
+
+  $("missedCallStopBtn")?.addEventListener("click", () => {
+    if (state.voicemailRecorder?.state === "recording") state.voicemailRecorder.stop();
+    state.voicemailRecorder = null;
+    $("missedCallRecording")?.classList.add("hidden");
+    $("missedCallPrompt")?.classList.remove("hidden");
+    $("missedCallStatus").textContent = "Voicemail sent.";
+    setTimeout(() => { $("missedCallStatus").textContent = ""; }, 3000);
   });
 
   // Search / Dial bar
@@ -1707,6 +1762,67 @@ async function init() {
     const link = `${location.origin}/${encodeURIComponent(state.roomCode || generateMeetCode())}`;
     navigator.clipboard.writeText(link).then(() => showToast("Call link copied!"));
   });
+
+  // --- App level tabs: Home | Contacts ---
+  function showAppTab(tabId) {
+    document.querySelectorAll(".app-tab").forEach((t) => {
+      t.classList.toggle("active", t.dataset.tab === tabId);
+    });
+    document.querySelectorAll(".tab-panel").forEach((p) => {
+      p.classList.toggle("hidden", p.id !== `tab-${tabId}`);
+    });
+    if (tabId === "contacts") renderContactsList();
+  }
+  document.querySelectorAll(".app-tab").forEach((btn) => {
+    btn.addEventListener("click", () => showAppTab(btn.dataset.tab));
+  });
+
+  // --- Contacts page directory search ---
+  async function runContactsSearch() {
+    const q = $("contactsSearchInput")?.value.trim() || "";
+    const box = $("contactsSearchResults");
+    if (!q || !box) { box?.classList.add("hidden"); return; }
+    const data = await fetch(`/api/directory/search?q=${encodeURIComponent(q)}`).then((r) => r.json()).catch(() => ({ results: [] }));
+    box.classList.remove("hidden");
+    if (!data.results?.length) {
+      box.innerHTML = `<div class="muted-note">No matching @username or 8-digit number found.</div>`;
+      return;
+    }
+    box.innerHTML = data.results.map((u) => `
+      <div class="dir-item">
+        <div>
+          <strong>${escapeHtml(u.name)}</strong> ${u.username ? `<span>@${escapeHtml(u.username)}</span>` : ""}
+          <div class="muted-note">${escapeHtml(u.number)}</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="btn btn-outline btn-sm" data-save-contact='${escapeHtml(JSON.stringify(u))}'>Save</button>
+          <button type="button" class="btn btn-primary btn-sm" data-dial="${escapeHtml(u.number)}" data-peer='${escapeHtml(JSON.stringify(u))}'>Call</button>
+        </div>
+      </div>
+    `).join("");
+  }
+  $("contactsSearchBtn")?.addEventListener("click", runContactsSearch);
+  $("contactsSearchInput")?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); runContactsSearch(); } });
+  $("contactsSearchResults")?.addEventListener("click", (e) => {
+    const saveBtn = e.target.closest("[data-save-contact]");
+    if (saveBtn) {
+      const c = JSON.parse(saveBtn.dataset.saveContact);
+      const list = loadJson(CONTACTS_KEY, []).filter((x) => x.number !== c.number);
+      list.unshift(c);
+      saveJson(CONTACTS_KEY, list);
+      showToast(`Saved ${c.name} to Contacts.`);
+      renderContactsList();
+      return;
+    }
+    const dialBtn = e.target.closest("[data-dial]");
+    if (dialBtn) {
+      const peer = JSON.parse(dialBtn.dataset.peer || "{}");
+      startCallSession(`num-${dialBtn.dataset.dial.replace(/\D/g, "")}`, peer);
+    }
+  });
+
+  // Render saved contacts on load
+  renderContactsList();
 }
 
 init();

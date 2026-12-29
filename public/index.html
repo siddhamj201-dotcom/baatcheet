@@ -33,78 +33,74 @@
 
   <div id="toastBanner" class="toast-banner hidden" role="status" aria-live="polite"></div>
 
+  <!-- APP TABS -->
+  <nav class="app-tabs" id="appTabs">
+    <button type="button" class="app-tab active" data-tab="home">🏠 Home</button>
+    <button type="button" class="app-tab" data-tab="contacts">👥 Contacts</button>
+  </nav>
+
   <main class="main-shell">
-    <section id="tab-call" class="tab-panel active">
+    <section id="tab-home" class="tab-panel active">
       <!-- HOME / LOBBY -->
       <div id="callLobby" class="lobby-wrap">
-        <div class="lobby-hero">
-          <h1 data-i18n="heroTitle">Speak your heart.<br />Hear each other in your own language.</h1>
-          <p class="lede">BaatCheet is a family language bridge, not a chatbot: speak naturally, mix Indian languages, and let each person hear the other in the language they choose.</p>
-        </div>
 
-        <div class="family-value-strip" aria-label="What makes BaatCheet different">
-          <div><strong>Made for elders</strong><span>One shared link, large native-script subtitles, no setup maze.</span></div>
-          <div><strong>Natural conversations</strong><span>Live voice translation handles Hindi, Punjabi, Tamil, and code-mixed speech.</span></div>
-          <div><strong>Private by design</strong><span>Guests call freely; permanent identity is created only with Google sign-in.</span></div>
-        </div>
+          <!-- Hero -->
+          <div class="lobby-hero">
+            <h1 data-i18n="heroTitle">Speak your heart.<br />Hear each other in your own language.</h1>
+            <p class="lede">BaatCheet is a family language bridge, not a chatbot: speak naturally, mix Indian languages, and let each person hear the other in the language they choose.</p>
+          </div>
 
-        <div class="card profile-strip">
-          <div class="form-grid profile-grid">
-            <label class="field profile-managed">
-              <span data-i18n="yourName">Your Name</span>
-              <input id="joinName" type="text" placeholder="e.g., Aarav" required maxlength="36" />
-            </label>
-            <label class="field profile-managed">
-              <span data-i18n="prefLang">App &amp; Output Language</span>
-              <select id="joinOutputLang"></select>
-            </label>
-            <label class="field">
-              <span>Call Type</span>
-              <select id="joinRoomType">
-                <option value="1on1">1-on-1 Call</option>
-                <option value="group">Group / Family (up to 6)</option>
-              </select>
-            </label>
-            <label class="field">
-              <span data-i18n="passcodeLabel">Passcode (Optional)</span>
-              <input id="joinPasscode" type="password" placeholder="Leave blank for open" maxlength="24" />
-            </label>
+          <!-- Family values -->
+          <div class="family-value-strip" aria-label="What makes BaatCheet different">
+            <div><strong>Made for elders</strong><span>One shared link, large native-script subtitles, no setup maze.</span></div>
+            <div><strong>Natural conversations</strong><span>Live voice translation handles Hindi, Punjabi, Tamil, and code-mixed speech.</span></div>
+            <div><strong>Private by design</strong><span>Guests call freely; permanent identity is created only with Google sign-in.</span></div>
           </div>
-          <div class="lobby-actions">
-            <button type="button" id="startCallCardBtn" class="btn btn-primary btn-lg" data-i18n="startCall">+ Start 1-on-1 Call</button>
-            <form id="enterCodeForm" class="enter-code-form">
-              <input id="enterCodeInput" type="text" placeholder="Enter call code or link" maxlength="80" />
-              <button type="submit" class="btn btn-outline">Join</button>
-            </form>
-          </div>
-          <div class="dir-search-row">
-            <input id="dirSearchInput" type="search" placeholder="@username or 8-digit ID" maxlength="40" />
-            <button type="button" id="dirSearchBtn" class="btn btn-outline btn-sm">Find</button>
-          </div>
-          <div id="dirSearchResults" class="dir-results hidden"></div>
-        </div>
 
-        <section class="card feature-card" id="voicemailCard" aria-labelledby="voicemailTitle">
-          <div class="feature-card-copy">
-            <span class="eyebrow">Missed-call voicemail</span>
-            <h2 id="voicemailTitle">When they miss your call, leave the important part.</h2>
-            <p>BaatCheet turns an unanswered call into a searchable voice inbox: record a message, get a transcript, see its priority, and ask questions about it later.</p>
-            <div class="voicemail-flow"><span>1&nbsp; Record</span><span>2&nbsp; AI priority + transcript</span><span>3&nbsp; Ask later</span></div>
-          </div>
-          <div class="feature-actions voicemail-composer" id="voicemailComposer">
-            <label class="mini-field voicemail-recipient"><span>Send to registered @username or number</span><input id="voicemailRecipient" type="text" placeholder="@dadi or 4829-1034" maxlength="40" /></label>
-            <button type="button" id="voicemailFindRecipientBtn" class="btn btn-outline btn-sm">Find recipient</button>
-            <label class="mini-field"><span>I spoke in</span><select id="voicemailSourceLang"></select></label>
-            <label class="mini-field"><span>Translate to</span><select id="voicemailLang"></select></label>
-            <button type="button" id="voicemailRecordBtn" class="btn btn-primary">Record voicemail</button>
-            <button type="button" id="voicemailStopBtn" class="btn btn-outline hidden">Stop &amp; translate</button>
-          </div>
-          <div id="voicemailStatus" class="muted-note" aria-live="polite"></div>
-          <div id="voicemailResult" class="voicemail-result hidden"></div>
-          <div class="voicemail-inbox-head"><strong>Voicemail inbox</strong><span class="muted-note">Priority and transcript stay on this device.</span></div>
-          <div id="voicemailInboxList" class="voicemail-inbox-list"></div>
-        </section>
-      </div>
+          <!-- CALL SECTION -->
+          <section class="card call-section">
+            <div class="section-head">
+              <h2>Start a Call</h2>
+            </div>
+            <div class="form-grid profile-grid">
+              <label class="field profile-managed">
+                <span data-i18n="yourName">Your Name</span>
+                <input id="joinName" type="text" placeholder="e.g., Aarav" required maxlength="36" />
+              </label>
+              <label class="field profile-managed">
+                <span data-i18n="prefLang">App &amp; Output Language</span>
+                <select id="joinOutputLang"></select>
+              </label>
+              <label class="field">
+                <span>Call Type</span>
+                <select id="joinRoomType">
+                  <option value="1on1">1-on-1 Call</option>
+                  <option value="group">Group / Family (up to 6)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span data-i18n="passcodeLabel">Passcode (Optional)</span>
+                <input id="joinPasscode" type="password" placeholder="Leave blank for open" maxlength="24" />
+              </label>
+            </div>
+            <div class="lobby-actions">
+              <button type="button" id="startCallCardBtn" class="btn btn-primary btn-lg" data-i18n="startCall">+ Start 1-on-1 Call</button>
+              <form id="enterCodeForm" class="enter-code-form">
+                <input id="enterCodeInput" type="text" placeholder="Enter call code or link" maxlength="80" />
+                <button type="submit" class="btn btn-outline">Join</button>
+              </form>
+            </div>
+          </section>
+
+          <!-- RECEIVED VOICEMAILS -->
+          <section class="card voicemail-section">
+            <div class="section-head">
+              <h2>Voicemail Inbox</h2>
+              <p class="muted-note">Voicemails family left when you missed their call. Priority and transcript stay on this device.</p>
+            </div>
+            <div id="voicemailInboxList" class="voicemail-inbox-list"></div>
+          </section>
+        </div>
 
       <!-- DEDICATED INVITE JOIN SCREEN (Shown when opening a /xxx-xxx-xxx link) -->
       <div id="joinInviteScreen" class="lobby-wrap hidden">
@@ -222,6 +218,25 @@
         </div>
       </div>
     </section>
+
+    <!-- CONTACTS TAB -->
+    <section id="tab-contacts" class="tab-panel hidden">
+      <div class="lobby-wrap">
+        <section class="card contacts-section">
+          <div class="section-head">
+            <h2>Contacts</h2>
+            <p class="muted-note">Search the BaatCheet directory by @username or 8-digit number.</p>
+          </div>
+          <div class="dir-search-row">
+            <input id="contactsSearchInput" type="search" placeholder="@username or 8-digit ID" maxlength="40" />
+            <button type="button" id="contactsSearchBtn" class="btn btn-outline btn-sm">Find</button>
+          </div>
+          <div id="contactsSearchResults" class="dir-results hidden"></div>
+          <h3 class="contacts-heading">Saved Contacts</h3>
+          <div id="contactsList" class="contacts-list"></div>
+        </section>
+      </div>
+    </section>
   </main>
 
   <!-- PRE-JOIN CONFIRMATION MODAL -->
@@ -264,8 +279,20 @@
   <div id="missedCallModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="missedCallTitle">
     <div class="modal-card card">
       <div class="drawer-head"><h2 id="missedCallTitle">No answer — leave a voicemail?</h2><button type="button" id="closeMissedCallModal" class="btn-icon" aria-label="Close">✕</button></div>
-      <p class="lede" style="margin:10px 0 18px">Your message will be transcribed, prioritized for urgency, and saved in your voicemail inbox so they can ask questions later.</p>
-      <div class="studio-actions"><button type="button" id="leaveMissedVoicemailBtn" class="btn btn-primary">Leave voicemail</button><button type="button" id="cancelMissedCallBtn" class="btn btn-outline">Keep waiting</button></div>
+
+      <!-- Prompt state -->
+      <div id="missedCallPrompt" class="missed-call-prompt">
+        <p class="lede" style="margin:10px 0 18px">Your message will be transcribed, prioritized for urgency, and saved in your voicemail inbox so they can ask questions later.</p>
+        <div class="studio-actions"><button type="button" id="leaveMissedVoicemailBtn" class="btn btn-primary">Leave voicemail</button><button type="button" id="cancelMissedCallBtn" class="btn btn-outline">Keep waiting</button></div>
+      </div>
+
+      <!-- Recording state -->
+      <div id="missedCallRecording" class="missed-call-recording hidden">
+        <p class="lede" style="margin:10px 0 18px">Recording voicemail for <span id="missedCallPeerName"></span>. Tap stop when finished.</p>
+        <label class="mini-field"><span>Language</span><select id="missedCallLang"></select></label>
+        <button type="button" id="missedCallStopBtn" class="btn btn-danger">Stop &amp; Send</button>
+        <div id="missedCallStatus" class="muted-note"></div>
+      </div>
     </div>
   </div>
 

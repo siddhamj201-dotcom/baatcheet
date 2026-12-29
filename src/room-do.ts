@@ -138,6 +138,35 @@ export class CallRoom extends DurableObject {
       return new Response(JSON.stringify({ results }), { headers: { "Content-Type": "application/json" } });
     }
 
+    if (url.pathname === "/_dir/voicemail-put" && request.method === "POST") {
+      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      const senderHash = String(body.senderHash || "").trim();
+      const recipientNumber = String(body.recipientNumber || "").trim();
+      const original = String(body.original || "").trim();
+      if (!senderHash || !recipientNumber || !original) return new Response(JSON.stringify({ error: "Recipient and transcript are required" }), { status: 400 });
+      type DirEntry = { number: string; username: string; name: string; outputLang: string; authType?: string };
+      const byHash = ((await this.ctx.storage.get<Record<string, DirEntry>>("dirByHash")) || {});
+      const sender = byHash[senderHash];
+      const recipient = Object.values(byHash).find((e) => e.number === recipientNumber && e.authType === "google");
+      if (!sender || !recipient) return new Response(JSON.stringify({ error: "Both sender and recipient must have a verified BaatCheet identity" }), { status: 403 });
+      const inbox = (await this.ctx.storage.get<Record<string, unknown>[]>("voicemailInbox")) || [];
+      const message = { id: crypto.randomUUID(), at: Date.now(), recipientNumber, senderName: sender.name, senderNumber: sender.number, senderUsername: sender.username, original: original.slice(0, 4000), translated: String(body.translated || "").slice(0, 4000), priority: String(body.priority || "normal"), detectedLang: String(body.detectedLang || "") , read: false };
+      inbox.unshift(message);
+      await this.ctx.storage.put("voicemailInbox", inbox.slice(0, 500));
+      return new Response(JSON.stringify({ ok: true, message }), { headers: { "Content-Type": "application/json" } });
+    }
+
+    if (url.pathname === "/_dir/voicemail-inbox" && request.method === "POST") {
+      const body = (await request.json().catch(() => ({}))) as { token?: string };
+      type DirEntry = { number: string; username: string; name: string; outputLang: string; authType?: string };
+      const byHash = ((await this.ctx.storage.get<Record<string, DirEntry>>("dirByHash")) || {});
+      const owner = byHash[String(body.token || "").trim()];
+      if (!owner) return new Response(JSON.stringify({ error: "Sign in required" }), { status: 403 });
+      const inbox = (await this.ctx.storage.get<Record<string, unknown>[]>("voicemailInbox")) || [];
+      const messages = inbox.filter((m) => m.recipientNumber === owner.number).slice(0, 50);
+      return new Response(JSON.stringify({ messages }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    }
+
     if (url.pathname === "/_ledger/spend" && request.method === "POST") {
       const body = (await request.json().catch(() => ({}))) as { add?: number; limit?: number };
       const used = (await this.ctx.storage.get<number>("creditsUsed")) || 0;

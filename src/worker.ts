@@ -747,6 +747,53 @@ async function handleVoicemailInbox(request: Request, env: Env): Promise<Respons
   return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 }
 
+async function handleVoicemailSummarize(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json().catch(() => ({}))) as { transcript?: string; targetLang?: string; dryRun?: boolean };
+  const transcript = String(body.transcript || "").trim();
+  const targetLang = body.targetLang || "hi-IN";
+  if (!transcript) return errorResponse("Transcript is required", 400, "EMPTY_TRANSCRIPT");
+
+  if (isDryRun(env, body.dryRun)) {
+    return jsonResponse({
+      dryRun: true,
+      summary: `[Dry-Run] ${transcript.slice(0, 120)}${transcript.length > 120 ? "…" : ""}`,
+      estimatedCredits: 0,
+    });
+  }
+
+  const apiKey = requireApiKey(env);
+  await assertUnderHardLimit(env);
+  const res = await sarvamFetch("/v2/chat/completions", apiKey, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "sarvam-105b",
+      temperature: 0.3,
+      max_tokens: 200,
+      messages: [
+        {
+          role: "system",
+          content:
+            "You create a warm, concise one- or two-sentence summary of a voicemail message in the target language. Output plain text only, no JSON, no labels.",
+        },
+        {
+          role: "user",
+          content: `Voicemail transcript:\n${transcript}\n\nSummarize in ${targetLang} in 1-2 short sentences.`,
+        },
+      ],
+    }),
+  });
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  await recordHardCredits(env, 0.08);
+  return jsonResponse({
+    dryRun: false,
+    summary: data.choices?.[0]?.message?.content?.trim() || "No summary available.",
+    estimatedCredits: 0.08,
+  });
+}
+
 async function handleVoiceClone(request: Request, env: Env): Promise<Response> {
   const form = await request.formData();
   const dryRun = isDryRun(env, form.get("dryRun"));
@@ -860,6 +907,7 @@ export default {
         if (url.pathname === "/api/voicemail/ask") return await handleVoicemailAsk(request, env);
         if (url.pathname === "/api/voicemail/put") return await handleVoicemailPut(request, env);
         if (url.pathname === "/api/voicemail/inbox") return await handleVoicemailInbox(request, env);
+        if (url.pathname === "/api/voicemail/summarize") return await handleVoicemailSummarize(request, env);
         if (url.pathname === "/api/voice-clone") return await handleVoiceClone(request, env);
         if (url.pathname === "/api/auth/google") {
           const body = (await request.json().catch(() => ({}))) as { credential?: string; name?: string; outputLang?: string };
