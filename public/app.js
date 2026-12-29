@@ -1823,6 +1823,253 @@ async function init() {
 
   // Render saved contacts on load
   renderContactsList();
+  initDay5Features();
+}
+
+// ============================================================
+// DAY 5: SMART FAMILY REMINDERS (Sarvam Dictate), EXPORT & CHIME
+// ============================================================
+const REMINDERS_KEY = "baatcheet_family_reminders_v1";
+const RINGTONE_MUTE_KEY = "baatcheet_ringtone_muted";
+
+function playCallChime() {
+  try {
+    if (localStorage.getItem(RINGTONE_MUTE_KEY) === "1") return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    [523.25, 659.25].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + idx * 0.16 + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.16 + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + idx * 0.16);
+      osc.stop(ctx.currentTime + idx * 0.16 + 0.3);
+    });
+  } catch {
+    // Ignore autoplay restrictions
+  }
+}
+
+function loadReminders() {
+  try {
+    return JSON.parse(localStorage.getItem(REMINDERS_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function saveReminders(items) {
+  localStorage.setItem(REMINDERS_KEY, JSON.stringify(items.slice(0, 100)));
+}
+
+function renderReminders() {
+  const list = document.getElementById("remindersList");
+  if (!list) return;
+  const items = loadReminders();
+  if (!items.length) {
+    list.innerHTML = `<p class="muted-note">No family reminders yet. Record a voice note or add one above.</p>`;
+    return;
+  }
+  list.innerHTML = items
+    .map(
+      (r, idx) => `
+      <div class="reminder-item ${r.done ? "done" : ""}" data-idx="${idx}">
+        <div>
+          <strong>${escapeHtml(r.title || "")}</strong>
+          <div class="reminder-meta">
+            <span class="reminder-pill">${escapeHtml(r.when || "Anytime")}</span>
+            <span class="reminder-pill">${escapeHtml(r.person || "Family")}</span>
+            ${r.note ? `<span>${escapeHtml(r.note)}</span>` : ""}
+          </div>
+        </div>
+        <div class="reminder-actions">
+          <button type="button" class="btn-chip" data-action="toggle">${r.done ? "Undo" : "Done"}</button>
+          <button type="button" class="btn-chip" data-action="share">Share</button>
+          <button type="button" class="btn-chip" data-action="delete">✕</button>
+        </div>
+      </div>`
+    )
+    .join("");
+}
+
+function initDay5Features() {
+  const ringBtn = document.getElementById("ringtoneToggleBtn");
+  const updateRingBtn = () => {
+    if (!ringBtn) return;
+    const muted = localStorage.getItem(RINGTONE_MUTE_KEY) === "1";
+    ringBtn.textContent = muted ? "🔇 Muted" : "🔊 Chime";
+    ringBtn.setAttribute("aria-pressed", String(muted));
+  };
+  updateRingBtn();
+  ringBtn?.addEventListener("click", () => {
+    const next = localStorage.getItem(RINGTONE_MUTE_KEY) === "1" ? "0" : "1";
+    localStorage.setItem(RINGTONE_MUTE_KEY, next);
+    updateRingBtn();
+    if (next === "0") playCallChime();
+  });
+
+  // Export transcript / call history as .txt
+  document.getElementById("exportTranscriptBtn")?.addEventListener("click", () => {
+    let history = [];
+    try {
+      history = JSON.parse(localStorage.getItem("baatcheet_history") || "[]");
+    } catch {
+      history = [];
+    }
+    const lines = [
+      "BaatCheet — Call History & Reminders Export",
+      `Generated: ${new Date().toLocaleString()}`,
+      "",
+      "=== CALL HISTORY ===",
+      ...(history.length
+        ? history.map((h) => `- ${h.peer || h.room || "Call"} | ${h.when || h.time || ""} | ${h.duration || ""}`)
+        : ["(No calls recorded yet)"]),
+      "",
+      "=== FAMILY REMINDERS ===",
+      ...loadReminders().map((r) => `- [${r.done ? "x" : " "}] ${r.title} (${r.when || "Anytime"} — ${r.person || "Family"})`),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "baatcheet-export.txt";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    if (typeof showToast === "function") showToast("Exported baatcheet-export.txt");
+  });
+
+  // Reminders Modal
+  const modal = document.getElementById("remindersModal");
+  const openBtn = document.getElementById("openRemindersBtn");
+  const closeBtn = document.getElementById("closeRemindersModal");
+  const recBtn = document.getElementById("reminderRecordBtn");
+  const stopBtn = document.getElementById("reminderStopBtn");
+  const langSelect = document.getElementById("reminderLangSelect");
+  const statusEl = document.getElementById("reminderStatus");
+  const manualForm = document.getElementById("reminderManualForm");
+  const manualInput = document.getElementById("reminderManualInput");
+  const list = document.getElementById("remindersList");
+
+  openBtn?.addEventListener("click", () => {
+    renderReminders();
+    modal?.classList.remove("hidden");
+  });
+  closeBtn?.addEventListener("click", () => modal?.classList.add("hidden"));
+  modal?.addEventListener("click", (e) => {
+    if (e.target === modal) modal.classList.add("hidden");
+  });
+
+  // Escape key closes modals
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      modal?.classList.add("hidden");
+      document.getElementById("historyModal")?.classList.add("hidden");
+      document.getElementById("accountModal")?.classList.add("hidden");
+    }
+  });
+
+  manualForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const title = String(manualInput?.value || "").trim();
+    if (!title) return;
+    const items = loadReminders();
+    items.unshift({ title, when: "Anytime", person: "Family", note: "", done: false });
+    saveReminders(items);
+    if (manualInput) manualInput.value = "";
+    renderReminders();
+  });
+
+  list?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-action]");
+    if (!btn) return;
+    const row = btn.closest("[data-idx]");
+    if (!row) return;
+    const idx = Number(row.dataset.idx);
+    const items = loadReminders();
+    const item = items[idx];
+    if (!item) return;
+    const action = btn.dataset.action;
+    if (action === "toggle") {
+      item.done = !item.done;
+      saveReminders(items);
+      renderReminders();
+    } else if (action === "delete") {
+      items.splice(idx, 1);
+      saveReminders(items);
+      renderReminders();
+    } else if (action === "share") {
+      const msg = `BaatCheet Reminder: ${item.title} (${item.when || "Anytime"} — ${item.person || "Family"})`;
+      if (navigator.share) {
+        navigator.share({ text: msg }).catch(() => {});
+      } else {
+        navigator.clipboard?.writeText(msg).catch(() => {});
+        if (typeof showToast === "function") showToast("Reminder copied to clipboard");
+      }
+    }
+  });
+
+  let mediaRec = null;
+  let chunks = [];
+  let stopTimer = null;
+
+  recBtn?.addEventListener("click", async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      chunks = [];
+      mediaRec = new MediaRecorder(stream);
+      mediaRec.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunks.push(ev.data);
+      };
+      mediaRec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        clearTimeout(stopTimer);
+        recBtn.classList.remove("hidden");
+        stopBtn?.classList.add("hidden");
+        if (statusEl) statusEl.textContent = "Transcribing & extracting reminders with Sarvam Dictate…";
+        try {
+          const blob = new Blob(chunks, { type: "audio/webm" });
+          const fd = new FormData();
+          fd.append("file", blob, "reminder.webm");
+          fd.append("language_code", langSelect?.value || "auto");
+          const res = await fetch("/api/dictate", { method: "POST", body: fd });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Dictate failed");
+          const added = Array.isArray(data.reminders) ? data.reminders : [];
+          if (added.length) {
+            const items = loadReminders();
+            added.reverse().forEach((r) => items.unshift({ ...r, done: false }));
+            saveReminders(items);
+            renderReminders();
+          }
+          if (statusEl) {
+            statusEl.textContent = data.degraded
+              ? "Added raw transcript (cleanup degraded, no credit billed)."
+              : `Added ${added.length} reminder${added.length === 1 ? "" : "s"}.`;
+          }
+        } catch (err) {
+          if (statusEl) statusEl.textContent = err.message || "Could not process voice note.";
+        }
+      };
+      mediaRec.start();
+      recBtn.classList.add("hidden");
+      stopBtn?.classList.remove("hidden");
+      if (statusEl) statusEl.textContent = "Listening… (auto-stops at 30s)";
+      stopTimer = setTimeout(() => {
+        if (mediaRec && mediaRec.state === "recording") mediaRec.stop();
+      }, 30000);
+    } catch {
+      if (statusEl) statusEl.textContent = "Microphone access denied.";
+    }
+  });
+
+  stopBtn?.addEventListener("click", () => {
+    if (mediaRec && mediaRec.state === "recording") mediaRec.stop();
+  });
 }
 
 init();

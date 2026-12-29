@@ -794,6 +794,107 @@ async function handleVoicemailSummarize(request: Request, env: Env): Promise<Res
   });
 }
 
+async function handleDictate(request: Request, env: Env): Promise<Response> {
+  const form = await request.formData();
+  const audio = form.get("file") as unknown as File | null;
+  const dryRun = isDryRun(env, form.get("dryRun"));
+  const rawLang = String(form.get("language_code") || "auto").trim();
+  const languageCode = rawLang === "od-IN" ? "or-IN" : rawLang || "auto";
+
+  if (dryRun) {
+    return jsonResponse({
+      dryRun: true,
+      text: "Remind Nani to take her evening BP tablet at 7 PM and call Ravi tomorrow morning.",
+      transcript: "remind nani evening bp tablet 7 pm and call ravi tomorrow morning",
+      degraded: null,
+      reminders: [
+        { title: "Evening BP tablet", when: "7:00 PM", person: "Nani", note: "Daily medicine reminder" },
+        { title: "Call Ravi", when: "Tomorrow morning", person: "Ravi", note: "Family follow-up call" },
+      ],
+      estimatedCredits: 0,
+    });
+  }
+
+  if (!audio || typeof audio === "string" || audio.size === 0) {
+    return errorResponse("Audio clip is required", 400, "MISSING_AUDIO");
+  }
+  if (audio.size > 10 * 1024 * 1024) {
+    return errorResponse("Audio clip must be 10 MB or smaller (up to 30s).", 400, "AUDIO_TOO_LARGE");
+  }
+
+  const apiKey = requireApiKey(env);
+  await assertUnderHardLimit(env);
+
+  const outbound = new FormData();
+  outbound.append("file", audio, audio.name || "reminder.webm");
+  outbound.append("language_code", languageCode);
+  outbound.append("mode", "transcribe");
+  outbound.append(
+    "output_rules",
+    'Extract family reminders as a strict JSON object: {"reminders":[{"title":"short action","when":"time or day or Anytime","person":"who or Family","note":"brief context"}]}. Return only valid JSON.'
+  );
+
+  const res = await fetch(`${SARVAM_BASE}/v2/dictate`, {
+    method: "POST",
+    headers: { "api-subscription-key": apiKey },
+    body: outbound,
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    return errorResponse(`Dictate failed (${res.status}): ${errText.slice(0, 180)}`, res.status >= 400 && res.status < 500 ? res.status : 502, "DICTATE_FAILED");
+  }
+
+  const data = (await res.json()) as {
+    text?: string;
+    transcript?: string;
+    degraded?: string | null;
+    output?: { text?: string } | string;
+  };
+
+  if (!data.degraded) {
+    await recordHardCredits(env, 0.12);
+  }
+
+  let reminders: Array<{ title: string; when: string; person: string; note: string }> = [];
+  const rawOutput = typeof data.output === "string" ? data.output : data.output?.text || "";
+  if (rawOutput) {
+    try {
+      const match = rawOutput.match(/\{[\s\S]*\}/);
+      if (match) {
+        const parsed = JSON.parse(match[0]) as { reminders?: Array<Record<string, unknown>> };
+        if (Array.isArray(parsed.reminders)) {
+          reminders = parsed.reminders
+            .filter((r) => r && String(r.title || "").trim())
+            .slice(0, 10)
+            .map((r) => ({
+              title: String(r.title || "").trim().slice(0, 120),
+              when: String(r.when || "Anytime").trim().slice(0, 60),
+              person: String(r.person || "Family").trim().slice(0, 60),
+              note: String(r.note || "").trim().slice(0, 180),
+            }));
+        }
+      }
+    } catch {
+      reminders = [];
+    }
+  }
+
+  const cleanText = String(data.text || data.transcript || "").trim();
+  if (!reminders.length && cleanText) {
+    reminders = [{ title: cleanText.slice(0, 120), when: "Anytime", person: "Family", note: "" }];
+  }
+
+  return jsonResponse({
+    dryRun: false,
+    text: cleanText,
+    transcript: String(data.transcript || "").trim(),
+    degraded: data.degraded ?? null,
+    reminders,
+    estimatedCredits: data.degraded ? 0 : 0.12,
+  });
+}
+
 async function handleVoiceClone(request: Request, env: Env): Promise<Response> {
   const form = await request.formData();
   const dryRun = isDryRun(env, form.get("dryRun"));
@@ -908,6 +1009,7 @@ export default {
         if (url.pathname === "/api/voicemail/put") return await handleVoicemailPut(request, env);
         if (url.pathname === "/api/voicemail/inbox") return await handleVoicemailInbox(request, env);
         if (url.pathname === "/api/voicemail/summarize") return await handleVoicemailSummarize(request, env);
+        if (url.pathname === "/api/dictate") return await handleDictate(request, env);
         if (url.pathname === "/api/voice-clone") return await handleVoiceClone(request, env);
         if (url.pathname === "/api/auth/google") {
           const body = (await request.json().catch(() => ({}))) as { credential?: string; name?: string; outputLang?: string };

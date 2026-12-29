@@ -99,6 +99,8 @@ The product is designed for grandparents, parents, and family members who may no
 - `POST /api/voicemail/put` — persist a voicemail for a registered recipient.
 - `POST /api/voicemail/inbox` — retrieve the signed-in recipient’s inbox.
 - `POST /api/voicemail/ask` — answer a question from one voicemail transcript.
+- `POST /api/voicemail/summarize` — summarize a voicemail in the target language via Sarvam 105B.
+- `POST /api/dictate` — Sarvam Dictate voice-to-reminder extraction (`dictate-v1`).
 
 ## Completed roadmap
 
@@ -108,14 +110,13 @@ The product is designed for grandparents, parents, and family members who may no
 - Sarvam Prism — analyzes each voicemail for urgency, scams, OTP requests, or emergencies; assigns priority (normal / important / urgent).
 - Token Factory — transcribes the voicemail via Sarvam Saaras, generates a concise summary via Sarvam 105B, and lets the recipient ask questions answered only from the transcript.
 
-## Planned roadmap
+### Day 5 — Smart Family Reminders & Polish (complete)
 
-### Day 5 — family assistance
-
-- Sarvam Dictate for clean family reminders from speech.
-- Smart reminders for medicine, meals, appointments, and follow-up calls.
-- Voice Agent auto-greeter for missed calls and common family questions.
-- Final polish, accessibility pass, demo recording, README verification, and Shipped submission.
+- **Sarvam Dictate (`/api/dictate`)** — speak naturally (up to 30s) in any Indian language to create structured family reminders (medicine, meals, follow-up calls) with `degraded` fallback handling.
+- **Reminders Modal** — `localStorage` persistence, Done/Undo, Delete, manual add, and 1-tap Share / Copy.
+- **Transcript & Reminders Export** — 1-click `.txt` download from the History modal.
+- **Soft Incoming-Call Chime** — Web Audio API ringtone with mute toggle in the top bar.
+- **Accessibility & Keyboard Polish** — `Escape` closes modals, responsive topbar actions for mobile (`390x844`), and clean call-platform styling.
 
 ### Post-hackathon hardening
 
